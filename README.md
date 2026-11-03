@@ -77,13 +77,13 @@ pip install timeplace      # or: uv add timeplace
 ```python
 from timeplace import parse
 
-tp = parse("2026-04-23 8pm Enid, OK #tornado #ef4")
-tp.time      # datetime(2026, 4, 23, 20, 0, tzinfo=ZoneInfo('America/Chicago'))
-tp.place     # Place(lat=36.39..., lon=-97.87..., name='Enid, OK')
-tp.comment   # '#tornado #ef4'
-tp.tags      # frozenset({'tornado', 'ef4'})
+event = parse("2026-04-23 8pm Enid, OK #tornado #ef4")
+event.time      # datetime(2026, 4, 23, 20, 0, tzinfo=ZoneInfo('America/Chicago'))
+event.place     # Place(lat=36.39..., lon=-97.87..., name='Enid, OK')
+event.comment   # '#tornado #ef4'
+event.tags      # frozenset({'tornado', 'ef4'})
 
-tp.format(canonical=True)  # '2026-04-24 01z 36.39559,-97.87839 #tornado #ef4'
+event.format(canonical=True)  # '2026-04-24 01z 36.39559,-97.87839 #tornado #ef4'
 ```
 
 ### JavaScript / TypeScript (Node 24+, ESM)
@@ -95,10 +95,10 @@ npm install timeplace
 ```ts
 import { parse } from "timeplace";
 
-const tp = await parse("2026-04-23 8pm Enid, OK #tornado #ef4");
-tp.time;     // { kind: "datetime", instant: Date(2026-04-24T01:00:00Z), timeZone: "America/Chicago" }
-tp.place;    // Place { lat: 36.39..., lon: -97.87..., name: "Enid, OK" }
-tp.format({ canonical: true }); // "2026-04-24 01z 36.39559,-97.87839 #tornado #ef4"
+const event = await parse("2026-04-23 8pm Enid, OK #tornado #ef4");
+event.time;  // { kind: "datetime", instant: Date(2026-04-24T01:00:00Z), timeZone: "America/Chicago" }
+event.place; // Place { lat: 36.39..., lon: -97.87..., name: "Enid, OK" }
+event.format({ canonical: true }); // "2026-04-24 01z 36.39559,-97.87839 #tornado #ef4"
 ```
 
 Every part is optional; the order is always time, place, comment.
@@ -129,15 +129,15 @@ for line in Path("cases.txt").read_text().splitlines():
     except ValueError as e:
         print(f"skipped {line!r}: {e}")
 
-for tp in events:
-    if tp.place is None:
-        continue                      # geocoding failed; time and comment are still available
-    print(tp.format(canonical=True))  # exact, geocoding-free line to save or share
+for event in events:
+    if event.place is None:
+        continue                         # geocoding failed; time and comment are still available
+    print(event.format(canonical=True))  # exact, geocoding-free line to save or share
 
-tornadoes = [tp for tp in events if "tornado" in tp.tags]
+tornadoes = [event for event in events if "tornado" in event.tags]
 ```
 
-`tp.time` is a timezone-aware `datetime` (convert with `.astimezone(dt.UTC)`), and `tp.place.lat` / `tp.place.lon` are decimal degrees, ready to feed into your data-retrieval code.
+`event.time` is a timezone-aware `datetime` (convert with `.astimezone(dt.UTC)`), and `event.place.lat` / `event.place.lon` are decimal degrees, ready to feed into your data-retrieval code.
 
 TypeScript: the same flow.
 
@@ -148,9 +148,9 @@ import { parse, TimePlaceError } from "timeplace";
 for (const line of readFileSync("cases.txt", "utf8").split("\n")) {
   if (!line.trim()) continue;
   try {
-    const tp = await parse(line);
-    if (tp.time?.kind === "datetime" && tp.place) {
-      console.log(tp.time.instant.toISOString(), tp.place.lat, tp.place.lon, [...tp.tags]);
+    const event = await parse(line);
+    if (event.time?.kind === "datetime" && event.place) {
+      console.log(event.time.instant.toISOString(), event.place.lat, event.place.lon, [...event.tags]);
     }
   } catch (e) {
     if (!(e instanceof TimePlaceError)) throw e;

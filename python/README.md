@@ -42,10 +42,10 @@ Every part of a line is optional, but the order is always time, place, comment.
 import datetime as dt
 from timeplace import parse
 
-tp = parse("2021-12-30 2pm Boulder, CO # Marshall Fire downslope wind, 100mph")
-tp.time     # datetime(2021, 12, 30, 14, 0, tzinfo=ZoneInfo('America/Denver'))
-tp.place    # Place(lat=40.01..., lon=-105.27..., name='Boulder, CO')
-tp.comment  # '# Marshall Fire downslope wind, 100mph'
+event = parse("2021-12-30 2pm Boulder, CO # Marshall Fire downslope wind, 100mph")
+event.time     # datetime(2021, 12, 30, 14, 0, tzinfo=ZoneInfo('America/Denver'))
+event.place    # Place(lat=40.01..., lon=-105.27..., name='Boulder, CO')
+event.comment  # '# Marshall Fire downslope wind, 100mph'
 ```
 
 Place names are geocoded with Nominatim (OpenStreetMap). Local clock times (`am`/`pm`) use the
@@ -54,10 +54,10 @@ time zone of the place; `z` times are UTC.
 ```python
 parse("2022-12-02 05z Boulder, CO")            # UTC time
 parse("2018-05-28 5pm 39.62261,-102.97337")    # coordinates: no geocoding needed
-parse("2026-1-2")                              # date only -> tp.time is a datetime.date
+parse("2026-1-2")                              # date only -> event.time is a datetime.date
 parse("Show Low, AZ")                          # place only
 parse("#rotorcloud")                           # comment only
-parse("2026-01-12 10am Nowhere")               # geocoding failed: tp.place is None, tp.time is a date
+parse("2026-01-12 10am Nowhere")               # geocoding failed: event.place is None, event.time is a date
 ```
 
 `TimePlace.parse(text)` is equivalent to `parse(text)`.
@@ -69,8 +69,8 @@ When the place is missing or unresolved, a local clock time cannot be resolved. 
 ```python
 from zoneinfo import ZoneInfo
 
-tp = parse("2026-01-12 10am", tz=ZoneInfo("America/Denver"))
-tp.time  # datetime(2026, 1, 12, 10, 0, tzinfo=ZoneInfo('America/Denver'))
+event = parse("2026-01-12 10am", tz=ZoneInfo("America/Denver"))
+event.time  # datetime(2026, 1, 12, 10, 0, tzinfo=ZoneInfo('America/Denver'))
 ```
 
 ### Invalid values
@@ -98,19 +98,19 @@ Tags are `#word` tokens in the comment, lowercased, as a `frozenset`. `# text` (
 is the comment delimiter, and URL fragments are ignored.
 
 ```python
-tp = parse("2026-10-21 1,1 #Photogenic #supercell https://x.com/a#frag #a-b")
-tp.tags  # frozenset({'photogenic', 'supercell', 'a-b'})
+event = parse("2026-10-21 1,1 #Photogenic #supercell https://x.com/a#frag #a-b")
+event.tags  # frozenset({'photogenic', 'supercell', 'a-b'})
 ```
 
 ## Formatting
 
-`str(tp)` / `tp.format()` gives the display form: local time, place name.
+`str(event)` / `event.format()` gives the display form: local time, place name.
 `format(canonical=True)` gives the canonical form: UTC time, `lat,lon` rounded to 5 decimals.
 
 ```python
-tp = parse("2022-12-02 5am Boulder, CO # Downslope")
-str(tp)                        # '2022-12-02 5am Boulder, CO # Downslope'
-tp.format(canonical=True)      # '2022-12-02 12z 40.01499,-105.27055 # Downslope'
+event = parse("2022-12-02 5am Boulder, CO # Downslope")
+str(event)                     # '2022-12-02 5am Boulder, CO # Downslope'
+event.format(canonical=True)   # '2022-12-02 12z 40.01499,-105.27055 # Downslope'
 ```
 
 ## Building values directly
@@ -121,13 +121,13 @@ tp.format(canonical=True)      # '2022-12-02 12z 40.01499,-105.27055 # Downslope
 import datetime as dt
 from timeplace import Place, TimePlace
 
-tp = TimePlace(
+event = TimePlace(
     time=dt.datetime(2026, 4, 23, 20, tzinfo=dt.UTC),
     place=Place(36.3956, -97.8784, "Enid, OK"),
     comment="#tornado #ef4",
 )
-tp.format(canonical=True)             # '2026-04-23 20z 36.3956,-97.8784 #tornado #ef4'
-tp.replace(comment="# updated")       # new TimePlace with a different comment
+event.format(canonical=True)          # '2026-04-23 20z 36.3956,-97.8784 #tornado #ef4'
+event.replace(comment="# updated")    # new TimePlace with a different comment
 Place(36.3956, -97.8784).timezone()   # ZoneInfo('America/Chicago')
 Place(91, 0)                          # ValueError
 ```
@@ -145,7 +145,7 @@ Use your own user agent or settings:
 from timeplace import NominatimGeocoder, parse
 
 geocoder = NominatimGeocoder("my-app/1.0 (me@example.com)", min_interval=1.0, timeout=10)
-tp = parse("2025-05-18 5:30pm Arnett, OK", geocoder=geocoder)
+event = parse("2025-05-18 5:30pm Arnett, OK", geocoder=geocoder)
 ```
 
 A geocoder is any `Callable[[str], Place | None]`, so offline lookups and test doubles are easy:
@@ -154,7 +154,7 @@ A geocoder is any `Callable[[str], Place | None]`, so offline lookups and test d
 from timeplace import Place, parse
 
 known = {"Boulder, CO": Place(40.01499, -105.27055, "Boulder, CO")}
-tp = parse("2021-12-30 2pm Boulder, CO", geocoder=known.get)
+event = parse("2021-12-30 2pm Boulder, CO", geocoder=known.get)
 ```
 
 ## Development

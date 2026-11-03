@@ -39,15 +39,15 @@ Every part of a line is optional, but the order is always time, place, comment. 
 ```ts
 import { parse } from "timeplace";
 
-const tp = await parse("2021-12-30 2pm Boulder, CO # Marshall Fire downslope wind, 100mph");
-tp.time;     // { kind: "datetime", instant: Date(2021-12-30T21:00:00Z), timeZone: "America/Denver" }
-tp.place;    // Place { lat: 40.01..., lon: -105.27..., name: "Boulder, CO" }
-tp.comment;  // "# Marshall Fire downslope wind, 100mph"
+const event = await parse("2021-12-30 2pm Boulder, CO # Marshall Fire downslope wind, 100mph");
+event.time;     // { kind: "datetime", instant: Date(2021-12-30T21:00:00Z), timeZone: "America/Denver" }
+event.place;    // Place { lat: 40.01..., lon: -105.27..., name: "Boulder, CO" }
+event.comment;  // "# Marshall Fire downslope wind, 100mph"
 ```
 
 Local clock times (`am`/`pm`) use the time zone of the place; `z` times are UTC (`timeZone: "UTC"`). A date without a resolvable clock time is `{ kind: "date", year, month, day }`. Missing parts are `null`.
 
-If geocoding fails, `tp.place` is `null` and the time and comment are still returned. When the place is missing or unresolved, pass a fallback zone with `tz`:
+If geocoding fails, `event.place` is `null` and the time and comment are still returned. When the place is missing or unresolved, pass a fallback zone with `tz`:
 
 ```ts
 await parse("2026-01-12 10am", { tz: "America/Denver" });
@@ -65,24 +65,24 @@ parseStrict("2022-12-02 05z 40.01499,-105.27055 # hi");
 
 ## Tags
 
-`tp.tags` is a `Set` of lowercased `#word` tokens from the comment. `# text` and URL fragments are not tags.
+`event.tags` is a `Set` of lowercased `#word` tokens from the comment. `# text` and URL fragments are not tags.
 
 ## Formatting
 
-`tp.toString()` / `tp.format()` gives the display form (local time, place name). `tp.format({ canonical: true })` gives UTC time and `lat,lon` rounded to 5 decimals.
+`event.toString()` / `event.format()` gives the display form (local time, place name). `event.format({ canonical: true })` gives UTC time and `lat,lon` rounded to 5 decimals.
 
 ## Building values directly
 
 ```ts
 import { Place, TimePlace } from "timeplace";
 
-const tp = new TimePlace({
+const event = new TimePlace({
   time: { kind: "datetime", instant: new Date("2026-04-23T20:00:00Z"), timeZone: "UTC" },
   place: new Place(36.3956, -97.8784, "Enid, OK"),
   comment: "#tornado #ef4",
 });
-tp.format({ canonical: true }); // "2026-04-23 20z 36.3956,-97.8784 #tornado #ef4"
-tp.with({ comment: "# updated" });
+event.format({ canonical: true }); // "2026-04-23 20z 36.3956,-97.8784 #tornado #ef4"
+event.with({ comment: "# updated" });
 new Place(36.3956, -97.8784).timeZone(); // "America/Chicago"
 ```
 
