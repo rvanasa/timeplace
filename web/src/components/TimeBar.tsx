@@ -13,7 +13,7 @@ interface Props {
   onChange: (instant: Date) => void;
 }
 
-const SLIDER_STEP = 5;
+const SLIDER_STEP = 10;
 
 export default function TimeBar({ instant, zone, local, canLocal, caption, onLocalChange, onChange }: Props) {
   const parts = zonedParts(instant, zone);

@@ -242,7 +242,7 @@ button:hover {
   color: var(--foreground);
   cursor: pointer;
   background: transparent;
-  border: 1.5px solid var(--foreground);
+  border: 1px solid var(--border);
   border-radius: calc(var(--radius) + 2px);
 }
 
@@ -265,8 +265,6 @@ button:hover {
 }
 
 .copy-button.copied {
-  background: transparent;
-  border-color: var(--primary);
   color: var(--primary);
 }
 

@@ -16,7 +16,7 @@ const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const initialText = () => {
   const params = new URLSearchParams(location.search);
-  return params.get("timeplace") ?? params.get("tp") ?? DEFAULT_TIMEPLACE;
+  return params.get("timeplace") ?? params.get("tp") ?? "";
 };
 
 const EXAMPLES = [
