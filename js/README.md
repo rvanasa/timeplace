@@ -55,9 +55,24 @@ await parse("2026-01-12 10am", { tz: "America/Denver" });
 
 Invalid values throw `TimePlaceError`.
 
+### Ranges
+
+```ts
+const event = await parse("2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY #quad-state");
+event.endTime;  // resolved end instant and time zone
+event.endPlace; // Place for Bremen, KY
+```
+
+End date, time, and place may be omitted where implied; `-- 1am` after `11pm` means
+the next day, and `-- Boulder, CO` specifies only an end place. End dates are required
+when clock zones differ. All time ranges include the start and exclude the end.
+`2026--2027` covers 2026; `2026--` and `2026-05-01--` cover a whole year and day.
+Unresolvable or reversed time ranges throw. See the
+[range rules](../SPEC.md#ranges).
+
 ### Strict mode
 
-`parseStrict` is synchronous, accepts only `[date clock(z)] lat,lon [comment]`, never geocodes, and throws `TimePlaceError` for anything else.
+`parseStrict` is synchronous, accepts coordinates and UTC clocks including compact ranges, never geocodes, and throws `TimePlaceError` for anything else.
 
 ```ts
 parseStrict("2022-12-02 05z 40.01499,-105.27055 # hi");

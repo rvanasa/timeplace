@@ -13,6 +13,8 @@ def fake_geocoder(query: str) -> Place | None:
         "Boulder, CO": Place(40.01499, -105.27055, "Boulder, CO"),
         "Arnett, OK": Place(36.135, -99.77, "Arnett, OK"),
         "Enid, OK": Place(36.3956, -97.8784, "Enid, OK"),
+        "Monette, AR": Place(35.8906, -90.3448, "Monette, AR"),
+        "Bremen, KY": Place(37.3595, -87.2189, "Bremen, KY"),
     }
     return known.get(query)
 
@@ -115,3 +117,119 @@ def test_name_hash_escaped() -> None:
 def test_naive_time_rejected() -> None:
     with pytest.raises(ValueError):
         TimePlace(dt.datetime(2026, 1, 1))
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY #quad-state",
+            "2021-12-11 01z 35.8906,-90.3448 -- 06:15z 37.3595,-87.2189 #quad-state",
+        ),
+        ("2026-05-01 10am Enid, OK -- 11am", "2026-05-01 15z 36.3956,-97.8784 -- 16z"),
+        (
+            "2026-05-01 10am Enid, OK -- Boulder, CO",
+            "2026-05-01 15z 36.3956,-97.8784 -- 40.01499,-105.27055",
+        ),
+        ("2026-05-01 11pm Enid, OK -- 1am", "2026-05-02 04z 36.3956,-97.8784 -- 06z"),
+        ("2026-05-01 23z 1,1 -- 2026-05-02 01z", "2026-05-01 23z 1,1 -- 01z"),
+        (
+            "2026-05-01 10am Boulder, CO -- 2026-05-02 10am Enid, OK",
+            "2026-05-01 16z 40.01499,-105.27055 -- 15z 36.3956,-97.8784",
+        ),
+        (
+            "2026-05-01 Enid, OK -- 2026-05-02",
+            "2026-05-01 05z 36.3956,-97.8784 -- 2026-05-02 05z",
+        ),
+        ("2026 Enid, OK -- 2026", "2026-01-01 06z 36.3956,-97.8784 -- 06z"),
+        ("2026 Enid, OK -- 2027", "2026-01-01 06z 36.3956,-97.8784 -- 2027-01-01 06z"),
+        (
+            "2024-02 Enid, OK -- 2024-03",
+            "2024-02-01 06z 36.3956,-97.8784 -- 2024-03-01 06z",
+        ),
+        (
+            "2026-03-08 Enid, OK -- 2026-03-09",
+            "2026-03-08 06z 36.3956,-97.8784 -- 05z",
+        ),
+        ("2026-05-01 10z -- 2026-05-02", "2026-05-01 10z -- 00z"),
+        ("2026-- Enid, OK", "2026-01-01 06z 36.3956,-97.8784 -- 2027-01-01 06z"),
+        ("2024-02-- Enid, OK", "2024-02-01 06z 36.3956,-97.8784 -- 2024-03-01 06z"),
+        (
+            "2026-03-08-- Enid, OK #all-day",
+            "2026-03-08 06z 36.3956,-97.8784 -- 05z #all-day",
+        ),
+        ("2026-05-01 10z 1,1 -- 10z 1,1", "2026-05-01 10z 1,1 -- 10z"),
+        ("2026-2027 Enid, OK", "2026-01-01 06z 36.3956,-97.8784 -- 2027-01-01 06z"),
+        ("2026--2027 Enid, OK", "2026-01-01 06z 36.3956,-97.8784 -- 2027-01-01 06z"),
+        (
+            "2026-01--2026-12 Enid, OK",
+            "2026-01-01 06z 36.3956,-97.8784 -- 2026-12-01 06z",
+        ),
+        (
+            "2026-01 Enid, OK--2026-12",
+            "2026-01-01 06z 36.3956,-97.8784 -- 2026-12-01 06z",
+        ),
+        ("2026-05-01 12z-14z 1,1", "2026-05-01 12z 1,1 -- 14z"),
+        ("2026-05-01 12z--14z", "2026-05-01 12z -- 14z"),
+        ("2026-05-01-- 10am Enid, OK", "2026-05-01 05z 36.3956,-97.8784 -- 15z"),
+    ],
+)
+def test_range_canonical_roundtrip(text: str, expected: str) -> None:
+    assert p(text).format(canonical=True) == expected
+    assert p(expected).format(canonical=True) == expected
+
+
+def test_range_endpoint_resolution() -> None:
+    event = p("2026-05-01 10am Boulder, CO -- 2026-05-01 11am Enid, OK #test")
+    assert event.time == dt.datetime(2026, 5, 1, 16, tzinfo=dt.UTC)
+    assert event.end_time == dt.datetime(2026, 5, 1, 16, tzinfo=dt.UTC)
+    assert event.end_place == fake_geocoder("Enid, OK")
+    assert event.comment == "#test"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2026-05-02 10z -- 2026-05-01 10z",
+        "2026-05-01 10am Boulder, CO -- 10:30am Enid, OK",
+        "2026-05-01 -- 2026-05-02",
+        "2026-13 -- 2026-14",
+        "2026-05-01 10z -- 25z",
+        "2026-05-01 10am Boulder, CO -- 11am Enid, OK",
+        "2026-05-01 10z 1,1 -- 11am",
+        "2026-- Enid, OK -- 2027",
+        "9999-- 1,1",
+    ],
+)
+def test_invalid_ranges(text: str) -> None:
+    with pytest.raises(ValueError):
+        p(text)
+
+
+def test_strict_range() -> None:
+    assert parse("2026-05-01 10z 1,1 -- 11z 2,2", strict=True).end_place == Place(2, 2)
+    with pytest.raises(ValueError):
+        parse("2026-05-01 10z 1,1 -- 11am 2,2", strict=True)
+
+
+def test_range_display_across_zones() -> None:
+    event = p("2026-05-01 10am Enid, OK -- 2026-05-01 9:30am Boulder, CO")
+    assert str(event) == "2026-05-01 10am Enid, OK -- 2026-05-01 9:30am Boulder, CO"
+    assert p(str(event)).format(canonical=True) == event.format(canonical=True)
+
+
+def test_whole_period_without_place() -> None:
+    event = p("2026-05-01--", tz=DENVER)
+    assert event.format(canonical=True) == "2026-05-01 06z -- 2026-05-02 06z"
+    assert p("2026--", tz=dt.UTC).format(canonical=True) == "2026-01-01 00z -- 2027-01-01 00z"
+    assert p("2026-01--2026-12", tz=dt.UTC).format(canonical=True) == (
+        "2026-01-01 00z -- 2026-12-01 00z"
+    )
+    with pytest.raises(ValueError, match="time zone"):
+        p("2026--")
+
+
+def test_place_name_containing_to() -> None:
+    place = Place(33.1, -107.2, "Truth to Consequences")
+    event = parse("Truth to Consequences", geocoder=lambda query: place)
+    assert event.place == place

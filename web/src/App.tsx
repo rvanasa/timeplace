@@ -52,6 +52,7 @@ export default function App() {
   const [text, setText] = useState(initialText);
   const [tp, setTp] = useState<TimePlace>(() => new TimePlace());
   const [busy, setBusy] = useState(false);
+  const [parseError, setParseError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const typed = useDebounced(text, 350);
 
@@ -86,8 +87,18 @@ export default function App() {
     let stale = false;
     setBusy(true);
     parse(typed, { geocoder, tz: browserZone })
-      .then((result) => !stale && setTp(result))
-      .catch(() => !stale && setTp(new TimePlace({ comment: null })))
+      .then((result) => {
+        if (!stale) {
+          setTp(result);
+          setParseError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!stale) {
+          setTp(new TimePlace());
+          setParseError(error instanceof Error ? error.message : "Unable to parse timeplace");
+        }
+      })
       .finally(() => !stale && setBusy(false));
     return () => {
       stale = true;
@@ -183,7 +194,7 @@ export default function App() {
           )}
         </div>
         <p className="status muted" aria-live="polite">
-          {busy ? "resolving…" : unresolved ? "place not found" : tp.place ? `${tp.place.coords}${placeZone ? ` · ${placeZone}` : ""}` : ""}
+          {busy ? "resolving…" : parseError ?? (unresolved ? "place not found" : tp.place ? `${tp.place.coords}${placeZone ? ` · ${placeZone}` : ""}` : "")}
           {tags.length > 0 && <span className="tags">{tags.map((t) => ` #${t}`)}</span>}
         </p>
       </div>

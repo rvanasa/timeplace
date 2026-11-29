@@ -62,6 +62,21 @@ parse("2026-01-12 10am Nowhere")               # geocoding failed: event.place i
 
 `TimePlace.parse(text)` is equivalent to `parse(text)`.
 
+### Ranges
+
+```python
+event = parse("2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY #quad-state")
+event.end_time   # timezone-aware end datetime
+event.end_place  # Place for Bremen, KY
+```
+
+End date, time, and place may be omitted where implied; `-- 1am` after `11pm` means
+the next day, and `-- Boulder, CO` specifies only an end place. End dates are required
+when clock zones differ. All time ranges include the start and exclude the end.
+`2026--2027` covers 2026; `2026--` and `2026-05-01--` cover a whole year and day.
+Unresolvable or reversed time ranges raise `ValueError`. See the
+[range rules](../SPEC.md#ranges).
+
 ### Fallback time zone
 
 When the place is missing or unresolved, a local clock time cannot be resolved. Supply `tz`:
@@ -83,7 +98,7 @@ parse("100,0")               # ValueError: latitude out of range
 
 ### Strict mode
 
-`strict=True` accepts only `[date clock(z)] lat,lon [comment]`, never geocodes, and raises
+`strict=True` accepts coordinates and UTC clocks including compact ranges, never geocodes, and raises
 `ValueError` for anything else. Use it for machine-generated data.
 
 ```python
