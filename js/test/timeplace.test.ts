@@ -3,6 +3,7 @@ import { Place, TimePlace, TimePlaceError, parse, parseStrict, type Geocoder } f
 
 const known: Record<string, Place> = {
   "Boulder, CO": new Place(40.01499, -105.27055, "Boulder, CO"),
+  "Norman, OK": new Place(35.2226, -97.4395, "Norman, OK"),
   "Arnett, OK": new Place(36.135, -99.77, "Arnett, OK"),
   "Enid, OK": new Place(36.3956, -97.8784, "Enid, OK"),
   "Monette, AR": new Place(35.8906, -90.3448, "Monette, AR"),
@@ -108,8 +109,8 @@ describe("ranges", () => {
       "2021-12-11 01z 35.8906,-90.3448 -- 06:15z 37.3595,-87.2189 #quad-state"],
     ["2026-05-01 10am Enid, OK -- 11am",
       "2026-05-01 15z 36.3956,-97.8784 -- 16z"],
-    ["2026-05-01 10am Enid, OK -- Boulder, CO",
-      "2026-05-01 15z 36.3956,-97.8784 -- 40.01499,-105.27055"],
+    ["2026-05-01 10am Enid, OK -- Norman, OK",
+      "2026-05-01 15z 36.3956,-97.8784 -- 35.2226,-97.4395"],
     ["2026-05-01 11pm Enid, OK -- 1am",
       "2026-05-02 04z 36.3956,-97.8784 -- 06z"],
     ["2026-05-01 23z 1,1 -- 2026-05-02 01z",

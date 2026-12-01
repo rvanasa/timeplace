@@ -1,9 +1,10 @@
 {
   "name": "timeplace",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
     "dev": "cd web && npm install && npm run dev",
+    "test": "npm --prefix js test && npm --prefix web test",
     "release": "node scripts/release.mjs",
     "release:python": "node scripts/release.mjs python",
     "release:npm": "node scripts/release.mjs npm"

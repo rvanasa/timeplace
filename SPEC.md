@@ -1,6 +1,6 @@
 # TimePlace Format Specification
 
-Version: 0.1 (draft)
+Version: 0.2 (draft)
 
 A **timeplace** (or TimePlace) is a single line of text naming a moment or range, a place or path, and an optional free-form comment. It is designed for sharing weather events in chat, social media, and text files while remaining easy to parse.
 
@@ -17,7 +17,7 @@ A **timeplace** (or TimePlace) is a single line of text naming a moment or range
 2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY # Illustrative quad-state supercell: start and end times and places
 2026-05-01 10am Enid, OK -- 11am # Same day and place; ends before 11am
 2026-05-01 11pm Enid, OK -- 1am # End clock rolls over to May 2
-2026-05-01 10am Enid, OK -- Boulder, CO # End place only; no end time
+2026-05-01 10am Enid, OK -- Norman, OK # End place only; no end time
 2026-05-01 -- 10am Enid, OK # Local midnight to 10am, with a space before --
 2026-05-01 12z-14z 1,1 # Single-hyphen clock range in UTC
 2026-05 Enid, OK--2026-06 # All of May, ending at local midnight on June 1

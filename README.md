@@ -9,7 +9,7 @@
   <a href="https://pypi.org/project/timeplace/"><img alt="PyPI" src="https://img.shields.io/pypi/v/timeplace?logo=pypi&logoColor=white&label=PyPI"></a>
   <a href="https://www.npmjs.com/package/timeplace"><img alt="npm" src="https://img.shields.io/npm/v/timeplace?logo=npm&label=npm"></a>
   <a href="https://github.com/rvanasa/timeplace/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
-  <a href="SPEC.md"><img alt="Spec v0.1 (draft)" src="https://img.shields.io/badge/spec-v0.1%20draft-orange"></a>
+  <a href="SPEC.md"><img alt="Spec v0.2 (draft)" src="https://img.shields.io/badge/spec-v0.2%20draft-orange"></a>
 </p>
 
 <p align="center">
@@ -104,7 +104,7 @@ event.format({ canonical: true }); // "2026-04-24 01z 36.39559,-97.87839 #tornad
 
 Every part is optional; the order is always time, place, comment.
 Ranges add an optional endpoint before the comment: `2026-05-01 10am Enid, OK -- 11am`
-or `2026-05-01 10am Enid, OK -- Boulder, CO`. Access the endpoints as
+or `2026-05-01 10am Enid, OK -- Norman, OK`. Access the endpoints as
 `end_time` / `end_place` in Python or `endTime` / `endPlace` in JavaScript.
 All time ranges include the start and exclude the end: `2026--2027` covers
 2026, while `2026--2026` is empty. `2026-- Enid, OK` is shorthand for
@@ -185,7 +185,7 @@ for (const line of readFileSync("cases.txt", "utf8").split("\n")) {
 | Comment | `# any text`, `#tornado #ef4` | Starts at the first `#`. `#word` tokens (preceded by start or whitespace) are tags, lowercased; `# text` and URL fragments are not. |
 
 Not supported: UTC offsets such as `-07:00`, 24-hour local time without a suffix, elevation, and place uncertainty.
-> **Full specification:** the grammar, strict subset, and canonical form are in [SPEC.md](SPEC.md) (version 0.1, draft).
+> **Full specification:** the grammar, strict subset, and canonical form are in [SPEC.md](SPEC.md) (version 0.2, draft).
 
 ## Specification and implementations
 
