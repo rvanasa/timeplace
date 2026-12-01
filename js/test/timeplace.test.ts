@@ -67,7 +67,14 @@ describe("parse", () => {
   });
 
   test("invalid values", async () => {
-    for (const bad of ["2026-13-01", "2026-01-01 13pm 1,1", "2026-01-01 25z", "100,0"]) {
+    for (const bad of [
+      "2026-13-01",
+      "2026-01-01 13pm 1,1",
+      "2026-01-01 25z",
+      "2026-02-29",
+      "2026-01-01 10:60z 1,1",
+      "100,0",
+    ]) {
       await expect(p(bad)).rejects.toThrow(TimePlaceError);
     }
   });
@@ -147,6 +154,18 @@ describe("ranges", () => {
     expect(event.comment).toBe("#test");
   });
 
+  test("allows equal ranges and uses UTC fallback supplied by z", async () => {
+    const event = await p("2026-05-01 10z 1,1 -- 10z 1,1");
+    expect(at(event)[0]).toBe("2026-05-01T10:00:00.000Z");
+    expect(event.endTime?.kind === "datetime" && event.endTime.instant.toISOString())
+      .toBe("2026-05-01T10:00:00.000Z");
+    expect(event.format({ canonical: true })).toBe("2026-05-01 10z 1,1 -- 10z");
+
+    const fallback = await p("2026-05-01 10z -- 11am");
+    expect(fallback.endTime?.kind === "datetime" && fallback.endTime.instant.toISOString())
+      .toBe("2026-05-01T11:00:00.000Z");
+  });
+
   test("rejects reversed, invalid, unresolvable and strict ranges", async () => {
     for (const input of [
       "2026-05-02 10z -- 2026-05-01 10z",
@@ -162,6 +181,9 @@ describe("ranges", () => {
       "2026-05-01-- 10am Enid, OK",
     ]) await expect(p(input)).rejects.toThrow(TimePlaceError);
     expect(() => parseStrict("2026-05-01 10z 1,1 -- 11z 2,2")).not.toThrow();
+    const placeOnly = parseStrict("2026-05-01 10z 1,1 -- 2,2");
+    expect(placeOnly.endPlace).toEqual(new Place(2, 2));
+    expect(placeOnly.endTime).toBeNull();
     expect(() => parseStrict("2026-05-01 10z 1,1 -- 11am 2,2")).toThrow(TimePlaceError);
   });
 

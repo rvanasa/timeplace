@@ -317,7 +317,7 @@ def format_timeplace(tp: TimePlace, *, canonical: bool = False) -> str:
             if canonical:
                 time = time.astimezone(dt.UTC)
             minutes = f":{time.minute:02d}" if time.minute else ""
-            if time.tzinfo is dt.UTC:
+            if time.tzinfo is dt.UTC or time.tzname() == "UTC":
                 clock = f"{time.hour:02d}{minutes}z"
             else:
                 clock = f"{(time.hour - 1) % 12 + 1}{minutes}{'pm' if time.hour >= 12 else 'am'}"

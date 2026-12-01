@@ -79,6 +79,10 @@ def test_invalid_values() -> None:
     with pytest.raises(ValueError):
         p("2026-01-01 25z")
     with pytest.raises(ValueError):
+        p("2026-02-29")
+    with pytest.raises(ValueError):
+        p("2026-01-01 10:60z 1,1")
+    with pytest.raises(ValueError):
         p("100,0")
 
 
@@ -117,6 +121,14 @@ def test_name_hash_escaped() -> None:
 def test_naive_time_rejected() -> None:
     with pytest.raises(ValueError):
         TimePlace(dt.datetime(2026, 1, 1))
+
+
+def test_zoneinfo_utc_displays_as_z() -> None:
+    event = TimePlace(
+        dt.datetime(2026, 1, 1, 5, tzinfo=ZoneInfo("UTC")),
+        Place(1, 1),
+    )
+    assert event.format() == "2026-01-01 05z 1,1"
 
 
 @pytest.mark.parametrize(
@@ -187,6 +199,15 @@ def test_range_endpoint_resolution() -> None:
     assert event.comment == "#test"
 
 
+def test_equal_range_and_z_fallback() -> None:
+    event = p("2026-05-01 10z 1,1 -- 10z 1,1")
+    assert event.end_time == event.time
+    assert event.format(canonical=True) == "2026-05-01 10z 1,1 -- 10z"
+
+    fallback = p("2026-05-01 10z -- 11am")
+    assert fallback.end_time == dt.datetime(2026, 5, 1, 11, tzinfo=dt.UTC)
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -210,6 +231,9 @@ def test_invalid_ranges(text: str) -> None:
 
 def test_strict_range() -> None:
     assert parse("2026-05-01 10z 1,1 -- 11z 2,2", strict=True).end_place == Place(2, 2)
+    place_only = parse("2026-05-01 10z 1,1 -- 2,2", strict=True)
+    assert place_only.end_place == Place(2, 2)
+    assert place_only.end_time is None
     with pytest.raises(ValueError):
         parse("2026-05-01 10z 1,1 -- 11am 2,2", strict=True)
 
