@@ -14,7 +14,7 @@ A **timeplace** (or TimePlace) is a single line of text naming a moment or range
 2022-12-02 05z Boulder, CO # Downslope wind, 50-80mph
 2022-12-02 05Z Boulder, CO # identical UTC time using capital Z
 2018-05-28 5pm 39.62261,-102.97337 # Flagler, CO - multiple landspouts
-2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY #quad-state #supercell
+2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY # Quad-State supercell
 2026-05-01 10am Enid, OK -- 11am
 2026-05-01 10am Enid, OK -- Boulder, CO
 2026-05 Enid, OK--2026-06
