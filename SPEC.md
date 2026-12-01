@@ -14,11 +14,17 @@ A **timeplace** (or TimePlace) is a single line of text naming a moment or range
 2022-12-02 05z Boulder, CO # Downslope wind, 50-80mph
 2022-12-02 05Z Boulder, CO # identical UTC time using capital Z
 2018-05-28 5pm 39.62261,-102.97337 # Flagler, CO - multiple landspouts
-2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY #quad-state #supercell
-2026-05-01 10am Enid, OK -- 11am
-2026-05-01 10am Enid, OK -- Boulder, CO
-2026-05 Enid, OK--2026-06
-2026-- Enid, OK
+2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY # Illustrative quad-state supercell: start and end times and places
+2026-05-01 10am Enid, OK -- 11am # Same day and place; ends before 11am
+2026-05-01 11pm Enid, OK -- 1am # End clock rolls over to May 2
+2026-05-01 10am Enid, OK -- Boulder, CO # End place only; no end time
+2026-05-01 -- 10am Enid, OK # Local midnight to 10am, with a space before --
+2026-05-01 12z-14z 1,1 # Single-hyphen clock range in UTC
+2026-05 Enid, OK--2026-06 # All of May, ending at local midnight on June 1
+2026-- Enid, OK # All of 2026 in Enid's time zone
+2026-05-01-- Boulder, CO # All of May 1, from local midnight to the next
+2026-2027 Enid, OK # Single-hyphen year range, equivalent to 2026--
+2026--2026 Enid, OK # Empty range: equal start and end
 ```
 
 The quad-state line is illustrative, not a reconstruction of the storm's track.
