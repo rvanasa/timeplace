@@ -1,6 +1,9 @@
 name: Release PyPI
 
 on:
+  push:
+    tags:
+      - py-v*
   workflow_dispatch:
     inputs:
       publish:
@@ -25,4 +28,4 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run Python release script
-        run: node scripts/release.mjs python ${{ inputs.publish && '--publish' || '--dry-run' }}
+        run: node scripts/release.mjs python ${{ (github.event_name == 'push' || inputs.publish) && '--publish' || '--dry-run' }}

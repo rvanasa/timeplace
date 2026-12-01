@@ -1,6 +1,9 @@
 name: Release npm
 
 on:
+  push:
+    tags:
+      - js-v*
   workflow_dispatch:
     inputs:
       publish:
@@ -22,6 +25,6 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Run npm release script
-        run: node scripts/release.mjs npm ${{ inputs.publish && '--publish' || '--dry-run' }}
+        run: node scripts/release.mjs npm ${{ (github.event_name == 'push' || inputs.publish) && '--publish' || '--dry-run' }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
