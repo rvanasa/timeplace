@@ -163,7 +163,7 @@ function Surface({ instant, now }: { instant: Date; now: Date }) {
 
 const KIND_LABEL = { torn: "Tornado", wind: "Wind", hail: "Hail" } as const;
 
-function reportOf(r: StormReport): TimePlace {
+export function reportOf(r: StormReport): TimePlace {
   const n = Number(r.magnitude);
   const mag =
     r.magnitude === "UNK" || r.magnitude === "" ? "" : r.kind === "hail" ? `${n / 100} in` : r.kind === "wind" ? `${r.magnitude} mph` : r.magnitude;
