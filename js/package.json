@@ -1,6 +1,6 @@
 {
   "name": "timeplace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Parse and format timeplace lines: a moment, a place, and a comment.",
   "author": "Ryan Vandersmith <ryanvandersmith@gmail.com>",
   "license": "MIT",
