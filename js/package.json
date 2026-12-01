@@ -2,6 +2,10 @@
   "name": "timeplace",
   "version": "0.2.0",
   "description": "Parse and format timeplace lines: a moment, a place, and a comment.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rvanasa/timeplace"
+  },
   "author": "Ryan Vandersmith <ryanvandersmith@gmail.com>",
   "license": "MIT",
   "type": "module",
