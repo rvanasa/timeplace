@@ -7,9 +7,7 @@
 <p align="center">
   <a href="https://github.com/rvanasa/timeplace/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/rvanasa/timeplace/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://pypi.org/project/timeplace/"><img alt="PyPI" src="https://img.shields.io/pypi/v/timeplace?logo=pypi&logoColor=white&label=PyPI"></a>
-  <a href="https://pypi.org/project/timeplace/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/timeplace?logo=python&logoColor=white"></a>
   <a href="https://www.npmjs.com/package/timeplace"><img alt="npm" src="https://img.shields.io/npm/v/timeplace?logo=npm&label=npm"></a>
-  <a href="https://www.npmjs.com/package/timeplace"><img alt="Node versions" src="https://img.shields.io/node/v/timeplace?logo=nodedotjs&logoColor=white"></a>
   <a href="https://github.com/rvanasa/timeplace/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <a href="SPEC.md"><img alt="Spec v0.1 (draft)" src="https://img.shields.io/badge/spec-v0.1%20draft-orange"></a>
 </p>
@@ -34,7 +32,7 @@ The format is not specific to weather. It works for any use case that involves a
 ```
 2026-04-23 8pm Enid, OK #tornado #ef4
 2022-12-02 05z 40.01499,-105.27055 # Downslope windstorm, 50-80mph
-2024-04-08 1:30pm Dallas, TX #eclipse
+2024-04-08 1:30pm Dallas, TX #solar-eclipse
 ```
 
 > **Documentation:** [Python guide](python/README.md) · [JavaScript guide](js/README.md) · [Format specification](SPEC.md)
