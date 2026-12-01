@@ -171,7 +171,7 @@ def test_naive_time_rejected() -> None:
         ),
         ("2026-05-01 12z-14z 1,1", "2026-05-01 12z 1,1 -- 14z"),
         ("2026-05-01 12z--14z", "2026-05-01 12z -- 14z"),
-        ("2026-05-01-- 10am Enid, OK", "2026-05-01 05z 36.3956,-97.8784 -- 15z"),
+        ("2026-05-01 -- 10am Enid, OK", "2026-05-01 05z 36.3956,-97.8784 -- 15z"),
     ],
 )
 def test_range_canonical_roundtrip(text: str, expected: str) -> None:
@@ -199,6 +199,8 @@ def test_range_endpoint_resolution() -> None:
         "2026-05-01 10z 1,1 -- 11am",
         "2026-- Enid, OK -- 2027",
         "9999-- 1,1",
+        "2026-05-01--10am Enid, OK",
+        "2026-05-01-- 10am Enid, OK",
     ],
 )
 def test_invalid_ranges(text: str) -> None:

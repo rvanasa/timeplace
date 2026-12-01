@@ -110,6 +110,13 @@ def parse(
     """
     body, separator, comment_text = text.partition("#")
     body = body.strip()
+    if re.match(
+        r"^\d{4}(?:-\d{1,2}(?:-\d{1,2})?)?--\s*"
+        r"\d{1,2}(?::\d{2})?(?:z|am|pm| am| pm)(?![a-z])(?=\s|$)",
+        body,
+        re.I,
+    ):
+        raise ValueError("put whitespace before -- to start a range from midnight")
     period = re.fullmatch(r"(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?--\s*(.*)", body, re.DOTALL)
     if period and not re.match(
         r"(?:\d{4}(?:-|(?=\s|$))|\d{1,2}(?::\d{2})?(?:z|am|pm| am| pm)(?=\s|$))",

@@ -128,6 +128,9 @@ const ENDPOINT_RE = /^(?:(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?(?=\s|$)\s*)?(?:(\
 function rangeParts(text: string): { start: Endpoint; end: Endpoint; comment: string | null } | null {
   const hash = text.indexOf("#");
   const body = (hash < 0 ? text : text.slice(0, hash)).trim();
+  if (/^\d{4}(?:-\d{1,2}(?:-\d{1,2})?)?--\s*\d{1,2}(?::\d{2})?(?:z|am|pm| am| pm)(?![a-z])(?=\s|$)/i.test(body)) {
+    throw new TimePlaceError("put whitespace before -- to start a range from midnight");
+  }
   const whole = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?--(?:\s*(.*))$/i.exec(body);
   if (whole && !/^(?:\d{4}(?:-|(?=\s|$))|\d{1,2}(?::\d{2})?(?:z|am|pm| am| pm)(?=\s|$))/i.test(whole[4]!)) {
     const m = whole;

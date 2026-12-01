@@ -132,7 +132,7 @@ describe("ranges", () => {
     ["2026-01 Enid, OK--2026-12", "2026-01-01 06z 36.3956,-97.8784 -- 2026-12-01 06z"],
     ["2026-05-01 12z-14z 1,1", "2026-05-01 12z 1,1 -- 14z"],
     ["2026-05-01 12z--14z", "2026-05-01 12z -- 14z"],
-    ["2026-05-01-- 10am Enid, OK", "2026-05-01 05z 36.3956,-97.8784 -- 15z"],
+    ["2026-05-01 -- 10am Enid, OK", "2026-05-01 05z 36.3956,-97.8784 -- 15z"],
   ])("canonicalizes %s", async (input, expected) => {
     const event = await p(input);
     expect(event.format({ canonical: true })).toBe(expected);
@@ -158,6 +158,8 @@ describe("ranges", () => {
       "2026-05-01 10z 1,1 -- 11am",
       "2026-- Enid, OK -- 2027",
       "9999-- 1,1",
+      "2026-05-01--10am Enid, OK",
+      "2026-05-01-- 10am Enid, OK",
     ]) await expect(p(input)).rejects.toThrow(TimePlaceError);
     expect(() => parseStrict("2026-05-01 10z 1,1 -- 11z 2,2")).not.toThrow();
     expect(() => parseStrict("2026-05-01 10z 1,1 -- 11am 2,2")).toThrow(TimePlaceError);
