@@ -62,7 +62,8 @@ export function clockLabel(d: Date, timeZone: string): string {
 }
 
 export function utcClock(d: Date): string {
-  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}z`;
+  const minutes = d.getUTCMinutes();
+  return minutes === 0 ? `${pad(d.getUTCHours())}z` : `${pad(d.getUTCHours())}:${pad(minutes)}z`;
 }
 
 export function localLabel(d: Date, timeZone: string): string {
