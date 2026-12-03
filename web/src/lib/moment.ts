@@ -27,11 +27,7 @@ export function zoneOf(tp: TimePlace): string | null {
 
 export function withInstant(tp: TimePlace, instant: Date): TimePlace {
   const timeZone = tp.time?.kind === "datetime" ? tp.time.timeZone : "UTC";
-  let endTime = tp.endTime;
-  if (tp.time?.kind === "datetime" && endTime?.kind === "datetime") {
-    endTime = { ...endTime, instant: new Date(endTime.instant.getTime() + instant.getTime() - tp.time.instant.getTime()) };
-  }
-  return tp.with({ time: { kind: "datetime", instant, timeZone }, endTime });
+  return tp.with({ time: { kind: "datetime", instant, timeZone } });
 }
 
 export function withZone(tp: TimePlace, instant: Date, local: boolean): TimePlace {
@@ -58,9 +54,5 @@ export function withCoords(tp: TimePlace, lat: number, lon: number): TimePlace {
   if (time?.kind === "datetime" && time.timeZone !== "UTC") {
     time = { ...time, timeZone: place.timeZone() };
   }
-  let endTime = tp.endTime;
-  if (!tp.endPlace && endTime?.kind === "datetime" && endTime.timeZone !== "UTC") {
-    endTime = { ...endTime, timeZone: place.timeZone() };
-  }
-  return tp.with({ place, time, endTime });
+  return tp.with({ place, time });
 }
