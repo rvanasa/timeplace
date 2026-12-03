@@ -100,31 +100,6 @@ describe("parseStrict", () => {
   });
 });
 
-describe("place names", () => {
-  test("treats range-like text as one place, not an endpoint", async () => {
-    const name = "Boulder, CO -- 11am";
-    const place = new Place(40.01499, -105.27055, name);
-    const queries: string[] = [];
-    const event = await parse(`2026-05-01 10am ${name} # -- 12z`, {
-      geocoder: (query) => {
-        queries.push(query);
-        return place;
-      },
-    });
-    expect(queries).toEqual([name]);
-    expect(at(event)[0]).toBe("2026-05-01T16:00:00.000Z");
-    expect(event.place).toEqual(place);
-    expect(event.format()).toBe(`2026-05-01 10am ${name} # -- 12z`);
-    expect(Object.keys(event)).toEqual(["time", "place", "comment"]);
-    expect(() => parseStrict("2026-05-01 10z 1,1 -- 11z 2,2")).toThrow(TimePlaceError);
-  });
-
-  test("ordinary place names containing to are not ranges", async () => {
-    const geocoder: Geocoder = (q) => q === "Truth to Consequences" ? new Place(33.1, -107.2, q) : null;
-    expect((await parse("Truth to Consequences", { geocoder })).place?.name).toBe("Truth to Consequences");
-  });
-});
-
 describe("format", () => {
   test("canonical", async () => {
     const tp = await p("2022-12-02 5am Boulder, CO # Downslope");

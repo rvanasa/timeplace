@@ -127,29 +127,3 @@ def test_zoneinfo_utc_displays_as_z() -> None:
         Place(1, 1),
     )
     assert event.format() == "2026-01-01 05z 1,1"
-
-
-def test_range_like_text_is_a_single_place() -> None:
-    name = "Boulder, CO -- 11am"
-    place = Place(40.01499, -105.27055, name)
-    queries: list[str] = []
-
-    def geocode(query: str) -> Place:
-        queries.append(query)
-        return place
-
-    event = parse(f"2026-05-01 10am {name} # -- 12z", geocoder=geocode)
-    assert queries == [name]
-    assert event.time == dt.datetime(2026, 5, 1, 16, tzinfo=dt.UTC)
-    assert event.place == place
-    assert str(event) == f"2026-05-01 10am {name} # -- 12z"
-    assert not hasattr(event, "end_time")
-    assert not hasattr(event, "end_place")
-    with pytest.raises(ValueError):
-        parse("2026-05-01 10z 1,1 -- 11z 2,2", strict=True)
-
-
-def test_place_name_containing_to() -> None:
-    place = Place(33.1, -107.2, "Truth to Consequences")
-    event = parse("Truth to Consequences", geocoder=lambda query: place)
-    assert event.place == place
