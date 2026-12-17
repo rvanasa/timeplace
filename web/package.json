@@ -1,7 +1,7 @@
 {
   "name": "timeplace-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,11 +10,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@photostructure/tz-lookup": "^11.8.0",
     "leaflet": "^1.9.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-leaflet": "^5.0.0",
-    "tz-lookup": "^6.1.25"
+    "react-leaflet": "^5.0.0"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

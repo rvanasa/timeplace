@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
@@ -38,7 +39,9 @@ type Geocoder = Callable[[str], Place | None]
 
 
 def _fmt_coord(value: float) -> str:
-    text = f"{value:.5f}".rstrip("0").rstrip(".")
+    """Round to 5 decimals, ties away from zero (on the float's exact value, like JS `toFixed`)."""
+    rounded = Decimal(value).quantize(Decimal("0.00001"), rounding=ROUND_HALF_UP)
+    text = f"{rounded:f}".rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
 
 

@@ -1,4 +1,4 @@
-import tzlookup from "tz-lookup";
+import tzlookup from "@photostructure/tz-lookup";
 import { TimePlaceError } from "./errors.js";
 
 export class Place {
@@ -15,7 +15,10 @@ export class Place {
     return `${fmtCoord(this.lat)},${fmtCoord(this.lon)}`;
   }
 
-  /** IANA time zone name at these coordinates. */
+  /**
+   * IANA time zone name at these coordinates, from `@photostructure/tz-lookup`. Its boundaries are
+   * coarse: small enclaves (such as the Hopi Reservation in Arizona) can report a neighbor's zone.
+   */
   timeZone(): string {
     return tzlookup(this.lat, this.lon);
   }
@@ -62,6 +65,8 @@ export class NominatimGeocoder {
 
   /** Resolves to `null` when the place is unknown or the service fails. */
   geocode = (query: string): Promise<Place | null> => {
+    const cached = this.cache.get(query);
+    if (cached !== undefined) return Promise.resolve(cached); // no need to wait behind pending requests
     const run = this.queue.then(() => this.lookup(query));
     this.queue = run.catch(() => undefined);
     return run;
@@ -79,9 +84,10 @@ export class NominatimGeocoder {
         headers: { "User-Agent": this.userAgent },
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-      if (!res.ok) return null;
-      const results = (await res.json()) as { lat: string; lon: string }[];
-      const first = results[0];
+      if (!res.ok) return null; // e.g. 429 or 503: a service error, so not cached
+      const results: unknown = await res.json();
+      if (!Array.isArray(results)) return null; // an error object, not a search result
+      const first = results[0] as { lat: string; lon: string } | undefined;
       const place = first ? new Place(Number(first.lat), Number(first.lon), query) : null;
       this.cache.set(query, place);
       return place;

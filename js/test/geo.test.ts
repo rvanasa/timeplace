@@ -42,6 +42,39 @@ describe("NominatimGeocoder", () => {
     expect(await g.geocode("Flaky")).toEqual(new Place(1, 2, "Flaky"));
   });
 
+  test("HTTP errors and non-array bodies return null and are not cached", async () => {
+    const bodies: [number, unknown][] = [
+      [503, { error: "busy" }],
+      [200, { error: "Nothing to search for" }],
+      [200, boulder],
+    ];
+    let calls = 0;
+    const fn = (async () => {
+      const [status, body] = bodies[calls++]!;
+      return new Response(JSON.stringify(body), { status });
+    }) as typeof fetch;
+    const g = new NominatimGeocoder({ minIntervalMs: 0, fetch: fn });
+    expect(await g.geocode("Boulder, CO")).toBeNull();
+    expect(await g.geocode("Boulder, CO")).toBeNull();
+    expect(await g.geocode("Boulder, CO")).toEqual(new Place(40.015, -105.27, "Boulder, CO"));
+    expect(calls).toBe(3);
+  });
+
+  test("cached lookups do not wait behind pending requests", async () => {
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    const fn = (async (input: string | URL | Request) => {
+      if (new URL(String(input)).searchParams.get("q") === "Slow") await slow;
+      return new Response(JSON.stringify(boulder), { status: 200 });
+    }) as typeof fetch;
+    const g = new NominatimGeocoder({ minIntervalMs: 0, fetch: fn });
+    await g.geocode("Boulder, CO");
+    const pending = g.geocode("Slow");
+    expect(await g.geocode("Boulder, CO")).not.toBeNull(); // would hang if queued behind "Slow"
+    release();
+    await pending;
+  });
+
   test("rate limits requests", async () => {
     const { fn } = fakeFetch({ A: [{ lat: "1", lon: "1" }], B: [{ lat: "2", lon: "2" }] });
     const g = new NominatimGeocoder({ minIntervalMs: 200, fetch: fn });

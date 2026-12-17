@@ -1,6 +1,6 @@
 {
   "name": "timeplace",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Parse and format timeplace lines: a moment, a place, and a comment.",
   "repository": {
     "type": "git",
@@ -30,13 +30,13 @@
     "docs": "typedoc",
     "prepack": "npm run build"
   },
-  "dependencies": {
-    "tz-lookup": "^6.1.25"
-  },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typedoc": "^0.28.0",
     "typescript": "^5.6.0",
     "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "@photostructure/tz-lookup": "^11.8.0"
   }
 }
