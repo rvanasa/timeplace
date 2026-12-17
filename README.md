@@ -163,18 +163,20 @@ for (const line of readFileSync("cases.txt", "utf8").split("\n")) {
 - **Use strict mode for machine data.** `parse(text, strict=True)` / `parseStrict(text)` accept coordinates and UTC clocks, never geocode, and reject everything else.
 - **Handle partial results.** If a name cannot be geocoded, the place is `None`/`null` but the time and comment are still returned. A local clock time with no place needs a fallback zone: `parse(text, tz=ZoneInfo("America/Denver"))` or `parse(text, { tz: "America/Denver" })`.
 - **Respect Nominatim.** The default geocoder sends a User-Agent, caches in memory, and limits to 1 request per second. Set your own User-Agent for your app, or pass any function `name -> Place | None` for offline or test use. Prefer storing resolved coordinates over re-geocoding.
-- **Validate at the edge.** Out-of-range months, hours, or latitudes raise `ValueError` (Python) or `TimePlaceError` (JS).
-- **Prefer `z` for DST hours.** Local times in a repeated or skipped hour are resolved by the time zone library; `z` avoids the ambiguity.
+- **Validate at the edge.** Out-of-range months, hours, years, or latitudes, and malformed clock times such as `20:00` or `1830z`, raise `ValueError` (Python) or `TimePlaceError` (JS) instead of being read as part of the place name.
+- **Prefer `z` for DST hours.** A local time in a repeated hour resolves to the earlier instant; one in a skipped hour moves forward (`2:30am` becomes `3:30am`). `z` avoids the question.
+- **Prefer `z` near time zone borders.** Python and JavaScript use different boundary datasets, which can disagree in small enclaves.
 
 ## Format at a glance
 
 | Part | Forms | Notes |
 | --- | --- | --- |
-| Time | `2025-05-18`, `2025-05-18 5:30pm`, `2022-12-02 05z`, `2022-12-02 18:30z` | `am`/`pm` is local to the place; `z` is UTC, 24-hour. Date alone is allowed. |
+| Time | `2025-05-18`, `2025-05-18 5:30pm`, `2025-05-18 5:30 PM`, `2022-12-02 05z`, `2022-12-02 18:30z` | `am`/`pm` is local to the place; `z` is UTC, 24-hour. Date alone is allowed. Years 0001–9999. |
 | Place | `Arnett, OK`, `40.01499,-105.27055` | Names are geocoded (Nominatim); coordinates are WGS84 decimal degrees. Names cannot contain `#`. |
-| Comment | `# any text`, `#tornado #ef4` | Starts at the first `#`. `#word` tokens (preceded by start or whitespace) are tags, lowercased; `# text` and URL fragments are not. |
+| Comment | `# any text`, `#tornado #ef4` | Starts at the first `#`. `#word` tokens (preceded by start or whitespace) are tags, lowercased; `# text` and URL fragments are not. Tags may use any script (`#हिन्दी`). |
 
 Not supported: UTC offsets such as `-07:00`, 24-hour local time without a suffix, elevation, and place uncertainty.
+
 > **Full specification:** the grammar, strict subset, and canonical form are in [SPEC.md](SPEC.md) (version 0.2, draft).
 
 ## Specification and implementations
@@ -183,5 +185,7 @@ Not supported: UTC offsets such as `-07:00`, 24-hour local time without a suffix
 | --- | --- | --- | --- | --- |
 | Python 3.12+ | [python/](python/) | `pip install timeplace` | [PyPI](https://pypi.org/project/timeplace/) | [Python guide](python/README.md) |
 | JavaScript / TypeScript | [js/](js/) | `npm install timeplace` | [npm](https://www.npmjs.com/package/timeplace) | [JS guide](js/README.md) · [API reference](https://rvanasa.github.io/timeplace/) |
+
+Both implementations run the shared test inputs in [tests/vectors.json](tests/vectors.json), so they agree on every case listed there. Add a case there when the format's behavior changes.
 
 Releases are tagged `py-v*` (PyPI) and `js-v*` (npm).

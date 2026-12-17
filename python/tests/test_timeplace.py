@@ -40,11 +40,9 @@ def test_utc_and_coords() -> None:
 
 
 def test_am_pm_edges() -> None:
-    assert p("2026-01-01 12am 1,1", tz=dt.UTC).time == dt.datetime(2026, 1, 1, 0, tzinfo=dt.UTC)
-    assert p("2026-01-01 12pm 1,1", tz=dt.UTC).time == dt.datetime(2026, 1, 1, 12, tzinfo=dt.UTC)
-    assert p("2026-01-01 6:30 PM 1,1", tz=dt.UTC).time == dt.datetime(
-        2026, 1, 1, 18, 30, tzinfo=dt.UTC
-    )
+    assert p("2026-01-01 12am", tz=dt.UTC).time == dt.datetime(2026, 1, 1, 0, tzinfo=dt.UTC)
+    assert p("2026-01-01 12pm", tz=dt.UTC).time == dt.datetime(2026, 1, 1, 12, tzinfo=dt.UTC)
+    assert p("2026-01-01 6:30 PM", tz=dt.UTC).time == dt.datetime(2026, 1, 1, 18, 30, tzinfo=dt.UTC)
 
 
 def test_date_only_and_unresolvable_local() -> None:
@@ -111,11 +109,6 @@ def test_format_display_roundtrip() -> None:
     assert str(p("2021-12-30 12am Boulder, CO")) == "2021-12-30 12am Boulder, CO"
 
 
-def test_name_hash_escaped() -> None:
-    tp = TimePlace(None, Place(1, 2, "A#B"))
-    assert tp.format() == "A_B"
-
-
 def test_naive_time_rejected() -> None:
     with pytest.raises(ValueError):
         TimePlace(dt.datetime(2026, 1, 1))
@@ -127,3 +120,52 @@ def test_zoneinfo_utc_displays_as_z() -> None:
         Place(1, 1),
     )
     assert event.format() == "2026-01-01 05z 1,1"
+
+
+def test_fallback_zone_applies_only_without_resolved_place() -> None:
+    assert p("2026-01-12 10am Nowhere", tz=DENVER).time == dt.datetime(
+        2026, 1, 12, 10, tzinfo=DENVER
+    )
+    tp = p("2026-01-12 10am Boulder, CO", tz=ZoneInfo("America/New_York"))
+    assert tp.time == dt.datetime(2026, 1, 12, 10, tzinfo=DENVER)
+
+
+def test_malformed_clock_is_error_not_place() -> None:
+    def boom(_q: str) -> Place | None:
+        raise AssertionError("geocoder called")
+
+    with pytest.raises(ValueError, match="invalid clock time: '20:00'"):
+        parse("2026-04-23 20:00 Enid, OK", geocoder=boom)
+
+
+BOULDER = Place(40.01499, -105.27055, "Boulder, CO")
+
+
+def test_display_uses_place_zone() -> None:
+    new_york = dt.datetime(2026, 1, 1, 0, tzinfo=ZoneInfo("America/New_York"))
+    tp = TimePlace(new_york, BOULDER)
+    assert tp.format() == "2025-12-31 10pm Boulder, CO"
+    assert p(tp.format()).time == new_york
+    assert TimePlace(new_york).format() == "2026-01-01 12am"  # no place: the time's own zone
+
+
+def test_display_normalizes_nonexistent_wall_time() -> None:
+    skipped = dt.datetime(2026, 3, 8, 2, 30, tzinfo=DENVER)  # 2:30am does not exist that night
+    assert TimePlace(skipped, BOULDER).format() == "2026-03-08 3:30am Boulder, CO"
+
+
+def test_utc_aliases_display_as_z() -> None:
+    for tz in (ZoneInfo("Etc/UTC"), ZoneInfo("Zulu"), dt.timezone(dt.timedelta(0), "Z")):
+        tp = TimePlace(dt.datetime(2026, 1, 1, 5, tzinfo=tz), BOULDER)
+        assert tp.format() == "2026-01-01 05z Boulder, CO"
+
+
+def test_out_of_range_format_is_value_error() -> None:
+    late = dt.datetime(9999, 12, 31, 23, tzinfo=DENVER)
+    with pytest.raises(ValueError):
+        TimePlace(late).format(canonical=True)
+
+
+def test_name_escaping_and_empty_name() -> None:
+    assert TimePlace(None, Place(1, 2, "A#B\nC")).format() == "A_B C"
+    assert TimePlace(None, Place(1, 2, " "), "#x").format() == "1,2 #x"

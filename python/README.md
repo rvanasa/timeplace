@@ -62,6 +62,12 @@ parse("2026-01-12 10am Nowhere")               # geocoding failed: event.place i
 
 `TimePlace.parse(text)` is equivalent to `parse(text)`.
 
+### Daylight saving time
+
+On a daylight saving time change, a local time in the repeated hour resolves to the earlier
+instant, and one in the skipped hour moves forward (`2:30am` becomes `3:30am`), as in
+RFC 9557 / Temporal's `"compatible"` rule. This is Python's `fold=0` behavior.
+
 ### Fallback time zone
 
 When the place is missing or unresolved, a local clock time cannot be resolved. Supply `tz`:
@@ -76,10 +82,17 @@ event.time  # datetime(2026, 1, 12, 10, 0, tzinfo=ZoneInfo('America/Denver'))
 ### Invalid values
 
 ```python
-parse("2026-13-01")          # ValueError: month must be in 1..12
-parse("2026-01-01 13pm 1,1") # ValueError: invalid 12-hour clock hour
-parse("100,0")               # ValueError: latitude out of range
+parse("2026-13-01")                # ValueError: month must be in 1..12
+parse("2026-01-01 13pm 1,1")       # ValueError: invalid 12-hour clock hour
+parse("2026-04-23 20:00 Enid, OK") # ValueError: invalid clock time (24-hour local time)
+parse("2026-01-011,1")             # ValueError: invalid date (no space after the date)
+parse("0000-01-01")                # ValueError: year out of range 0001-9999
+parse("100,0")                     # ValueError: latitude out of range
 ```
+
+Malformed clock times are errors rather than part of the place name, so a typo is never sent to
+the geocoder. Text after the date that does not look like a clock (`10 Downing St`) is still a
+place name.
 
 ### Strict mode
 
@@ -94,8 +107,10 @@ parse("2022-12-02 5pm 1,1", strict=True)                       # ValueError (not
 
 ## Tags
 
-Tags are `#word` tokens in the comment, lowercased, as a `frozenset`. `# text` (hash then space)
-is the comment delimiter, and URL fragments are ignored.
+Tags are `#word` tokens in the comment, lowercased, as a `frozenset`. A tag starts with a letter,
+digit, or `_` and continues with letters, combining marks, digits, `_`, or `-`, so tags in any
+script work (`#हिन्दी`). `# text` (hash then space) is the comment delimiter, and `(#x)` and URL
+fragments are ignored.
 
 ```python
 event = parse("2026-10-21 1,1 #Photogenic #supercell https://x.com/a#frag #a-b")
@@ -104,8 +119,11 @@ event.tags  # frozenset({'photogenic', 'supercell', 'a-b'})
 
 ## Formatting
 
-`str(event)` / `event.format()` gives the display form: local time, place name.
-`format(canonical=True)` gives the canonical form: UTC time, `lat,lon` rounded to 5 decimals.
+`str(event)` / `event.format()` gives the display form: a local `am`/`pm` time in the place's
+time zone (so it parses back to the same instant) and the place name, or `lat,lon` when the place
+has no name. UTC times are written with `z`.
+`format(canonical=True)` gives the canonical form: UTC time, `lat,lon` rounded to 5 decimals
+(ties away from zero). Times that fall outside years 0001–9999 in UTC raise `ValueError`.
 
 ```python
 event = parse("2022-12-02 5am Boulder, CO # Downslope")
@@ -137,7 +155,7 @@ Place(91, 0)                          # ValueError
 The default geocoder is `NominatimGeocoder`: it sends a `timeplace` User-Agent, caches results
 in memory, and limits requests to 1 per second, as the
 [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) requires.
-Failures return `None`.
+Failures return `None`; service errors are not cached, so a later call retries.
 
 Use your own user agent or settings:
 
@@ -161,7 +179,7 @@ event = parse("2021-12-30 2pm Boulder, CO", geocoder=known.get)
 
 ```sh
 uv sync
-uv run pytest          # offline: Nominatim is mocked
+uv run pytest          # offline: Nominatim is mocked; includes the shared ../tests/vectors.json
 uv run pytest --live   # also run tests against the real Nominatim service
 uv run ruff check
 uv run mypy src tests

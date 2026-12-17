@@ -38,9 +38,9 @@ describe("parse", () => {
   });
 
   test("am/pm edges", async () => {
-    expect(at(await p("2026-01-01 12am 1,1", "UTC"))[0]).toBe("2026-01-01T00:00:00.000Z");
-    expect(at(await p("2026-01-01 12pm 1,1", "UTC"))[0]).toBe("2026-01-01T12:00:00.000Z");
-    expect(at(await p("2026-01-01 6:30 PM 1,1", "UTC"))[0]).toBe("2026-01-01T18:30:00.000Z");
+    expect(at(await p("2026-01-01 12am", "UTC"))[0]).toBe("2026-01-01T00:00:00.000Z");
+    expect(at(await p("2026-01-01 12pm", "UTC"))[0]).toBe("2026-01-01T12:00:00.000Z");
+    expect(at(await p("2026-01-01 6:30 PM", "UTC"))[0]).toBe("2026-01-01T18:30:00.000Z");
   });
 
   test("date only and unresolvable local time", async () => {
@@ -75,6 +75,25 @@ describe("parse", () => {
     ]) {
       await expect(p(bad)).rejects.toThrow(TimePlaceError);
     }
+  });
+
+  test("fallback zone applies only without a resolved place", async () => {
+    expect(at(await p("2026-01-12 10am Nowhere", "America/Denver"))).toEqual([
+      "2026-01-12T17:00:00.000Z",
+      "America/Denver",
+    ]);
+    expect(at(await p("2026-01-12 10am Boulder, CO", "America/New_York"))[1]).toBe("America/Denver");
+  });
+
+  test("unknown fallback zone is a TimePlaceError", async () => {
+    await expect(p("2026-01-01 5pm", "Bogus/Zone")).rejects.toThrow(TimePlaceError);
+  });
+
+  test("malformed clock is an error, not a place name", async () => {
+    let geocoded = false;
+    const g: Geocoder = () => ((geocoded = true), null);
+    await expect(parse("2026-04-23 20:00 Enid, OK", { geocoder: g })).rejects.toThrow(/invalid clock time: "20:00"/);
+    expect(geocoded).toBe(false);
   });
 
   test("geocoder failure keeps time and comment", async () => {
@@ -120,8 +139,49 @@ describe("format", () => {
     expect(String(await p("2021-12-30 12am Boulder, CO"))).toBe("2021-12-30 12am Boulder, CO");
   });
 
-  test("hash in name is escaped", () => {
-    expect(new TimePlace({ place: new Place(1, 2, "A#B") }).format()).toBe("A_B");
+  test("hash and line breaks in name are escaped; an empty name falls back to coords", () => {
+    expect(new TimePlace({ place: new Place(1, 2, "A#B\nC") }).format()).toBe("A_B C");
+    expect(new TimePlace({ place: new Place(1, 2, " "), comment: "#x" }).format()).toBe("1,2 #x");
+  });
+
+  const boulder = known["Boulder, CO"]!;
+  const instant = new Date("2026-01-01T05:00:00Z");
+
+  test("display uses the place's zone so the line parses back to the same instant", async () => {
+    const tp = new TimePlace({ time: { kind: "datetime", instant, timeZone: "America/New_York" }, place: boulder });
+    expect(tp.format()).toBe("2025-12-31 10pm Boulder, CO");
+    expect(at(await p(tp.format()))[0]).toBe(instant.toISOString());
+  });
+
+  test("display without a place uses the time's own zone", () => {
+    const tp = new TimePlace({ time: { kind: "datetime", instant, timeZone: "America/New_York" } });
+    expect(tp.format()).toBe("2026-01-01 12am");
+  });
+
+  test("UTC zone aliases display as z", () => {
+    for (const timeZone of ["UTC", "Etc/UTC", "Etc/Zulu", "utc"]) {
+      const tp = new TimePlace({ time: { kind: "datetime", instant, timeZone }, place: boulder });
+      expect(tp.format()).toBe("2026-01-01 05z Boulder, CO");
+    }
+  });
+
+  test("years outside 0001-9999 cannot be formatted", () => {
+    const bc = new Date(0);
+    bc.setUTCFullYear(0, 0, 1);
+    expect(() => new TimePlace({ time: { kind: "datetime", instant: bc, timeZone: "UTC" } }).format()).toThrow(
+      TimePlaceError,
+    );
+    expect(() => new TimePlace({ time: { kind: "date", year: 0, month: 1, day: 1 } }).format()).toThrow(
+      TimePlaceError,
+    );
+  });
+});
+
+describe("TimePlace.with", () => {
+  test("undefined keeps a field and null clears it", () => {
+    const tp = new TimePlace({ place: new Place(1, 2), comment: "#x" });
+    expect(tp.with({ place: undefined, comment: "#y" })).toEqual(new TimePlace({ place: new Place(1, 2), comment: "#y" }));
+    expect(tp.with({ place: null }).place).toBeNull();
   });
 });
 
@@ -137,5 +197,7 @@ describe("Place", () => {
     expect(new Place(-0.000001, 0).coords).toBe("0,0");
     expect(new Place(40.015, -105.27).timeZone()).toBe("America/Denver");
     expect(new Place(36.4, -97.9).timeZone()).toBe("America/Chicago");
+    expect(new Place(31.69, -106.42).timeZone()).toBe("America/Ciudad_Juarez");
+    expect(new Place(50.45, 30.52).timeZone()).toBe("Europe/Kyiv");
   });
 });

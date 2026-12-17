@@ -47,13 +47,33 @@ event.comment;  // "# Marshall Fire downslope wind, 100mph"
 
 Local clock times (`am`/`pm`) use the time zone of the place; `z` times are UTC (`timeZone: "UTC"`). A date without a resolvable clock time is `{ kind: "date", year, month, day }`. Missing parts are `null`.
 
+On a daylight saving time change, a local time in the repeated hour resolves to the earlier instant, and one in the skipped hour moves forward (`2:30am` becomes `3:30am`), as in RFC 9557 / Temporal's `"compatible"` rule.
+
+Place time zones come from [`@photostructure/tz-lookup`](https://www.npmjs.com/package/@photostructure/tz-lookup), which is small enough for browsers but coarse at borders: small enclaves such as the Hopi Reservation in Arizona can report a neighboring zone. Use `z` times where that matters.
+
 If geocoding fails, `event.place` is `null` and the time and comment are still returned. When the place is missing or unresolved, pass a fallback zone with `tz`:
 
 ```ts
 await parse("2026-01-12 10am", { tz: "America/Denver" });
 ```
 
-Invalid values throw `TimePlaceError`.
+The fallback zone is used only when there is no resolved place; the place's own zone always wins.
+
+### Errors
+
+Invalid values throw `TimePlaceError`:
+
+```ts
+await parse("2026-13-01");                // invalid date
+await parse("2026-01-01 13pm 1,1");       // invalid 12-hour clock hour
+await parse("2026-04-23 20:00 Enid, OK"); // invalid clock time: 24-hour local time is not supported
+await parse("2026-01-011,1");             // invalid date: no space after the date
+await parse("0000-01-01");                // year out of range 0001-9999
+await parse("100,0");                     // latitude out of range
+await parse("2026-01-01 5pm", { tz: "Bogus/Zone" }); // unknown time zone
+```
+
+Malformed clock times are errors rather than part of the place name, so a typo is never sent to the geocoder. Text after the date that does not look like a clock (`10 Downing St`) is still a place name.
 
 ### Strict mode
 
@@ -65,11 +85,15 @@ parseStrict("2022-12-02 05z 40.01499,-105.27055 # hi");
 
 ## Tags
 
-`event.tags` is a `Set` of lowercased `#word` tokens from the comment. `# text` and URL fragments are not tags.
+`event.tags` is a `Set` of lowercased `#word` tokens from the comment. A tag starts with a letter, digit, or `_` and continues with letters, combining marks, digits, `_`, or `-`, so tags in any script work (`#हिन्दी`). `# text`, `(#x)`, and URL fragments are not tags.
 
 ## Formatting
 
-`event.toString()` / `event.format()` gives the display form (local time, place name). `event.format({ canonical: true })` gives UTC time and `lat,lon` rounded to 5 decimals.
+`event.toString()` / `event.format()` gives the display form: a local `am`/`pm` time in the place's time zone (so it parses back to the same instant) and the place name, or `lat,lon` when the place has no name. Times in UTC (`"UTC"`, `"Etc/UTC"`, …) are written with `z`.
+
+`event.format({ canonical: true })` gives UTC time and `lat,lon` rounded to 5 decimals (ties away from zero).
+
+Formatting a time outside years 0001–9999 throws `TimePlaceError`.
 
 ## Building values directly
 
@@ -82,13 +106,13 @@ const event = new TimePlace({
   comment: "#tornado #ef4",
 });
 event.format({ canonical: true }); // "2026-04-23 20z 36.3956,-97.8784 #tornado #ef4"
-event.with({ comment: "# updated" });
+event.with({ comment: "# updated" }); // undefined keeps a field, null clears it
 new Place(36.3956, -97.8784).timeZone(); // "America/Chicago"
 ```
 
 ## Geocoding
 
-The default geocoder caches results in memory and limits requests to 1 per second, as the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) requires. Failures resolve to `null`.
+The default geocoder caches results in memory and limits requests to 1 per second, as the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) requires. Failures resolve to `null`; service errors (HTTP errors, timeouts) are not cached, so a later call retries.
 
 ```ts
 import { createNominatimGeocoder, parse } from "timeplace";
@@ -103,7 +127,7 @@ A geocoder is any `(query: string) => Place | null | Promise<Place | null>`, so 
 
 ```sh
 npm install
-npm test               # offline: fetch is mocked
+npm test               # offline: fetch is mocked; includes the shared ../tests/vectors.json
 LIVE=1 npm test        # also run against the real Nominatim service
 npm run typecheck
 npm run build

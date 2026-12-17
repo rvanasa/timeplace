@@ -12,7 +12,7 @@ export default defineConfig({
     alias: {
       // Use the library source directly; its sole dependency resolves from this package.
       timeplace: here("../js/src/index.ts"),
-      "tz-lookup": here("./node_modules/tz-lookup"),
+      "@photostructure/tz-lookup": here("./node_modules/@photostructure/tz-lookup"),
     },
   },
   server: { fs: { allow: [here("..")] } },

@@ -53,11 +53,13 @@ def test_place_coords_formatting() -> None:
     assert Place(1.123456, -2.0).coords == "1.12346,-2"
     assert Place(-0.000001, 0).coords == "0,0"
     assert Place(40.5, -105.25).coords == "40.5,-105.25"
+    assert Place(1.015625, -0.015625).coords == "1.01563,-0.01563"  # ties away from zero
 
 
 def test_place_timezone() -> None:
     assert Place(40.015, -105.27).timezone() == ZoneInfo("America/Denver")
     assert Place(36.4, -97.9).timezone() == ZoneInfo("America/Chicago")
+    assert Place(31.69, -106.42).timezone() == ZoneInfo("America/Ciudad_Juarez")
 
 
 def test_geocoder_success_and_user_agent(fake_client: type[FakeNominatim]) -> None:

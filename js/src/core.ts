@@ -1,6 +1,6 @@
 import { TimePlaceError } from "./errors.js";
 import { Place, NominatimGeocoder, type Geocoder } from "./geo.js";
-import { isValidDate, localParts, utcMs, zonedToInstant } from "./tz.js";
+import { isValidDate, isValidTimeZone, localParts, utcMs, zonedToInstant } from "./tz.js";
 
 /** A calendar date with no (resolvable) clock time. */
 export interface DateOnly {
@@ -25,11 +25,24 @@ export interface ParseOptions {
   tz?: string;
 }
 
-const LINE_RE =
-  /^\s*(?:(\d{4})-(\d{1,2})-(\d{1,2})(?: (\d{1,2})(?::(\d{2}))?(z|am|pm| am| pm)(?![a-z]))?)?\s*([^#]*)(#[\s\S]*)?$/i;
-const NUM = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)`;
+/** A date followed by whitespace or the end of the place text. */
+const DATE_RE = /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?=\s|$)/;
+/** Text that starts like a date but does not match `DATE_RE` (e.g. `2026-01-011,1`). */
+const DATE_LIKE_RE = /^[0-9]{4}-[0-9]/;
+/** A clock followed by whitespace or the end of the place text. */
+const CLOCK_RE = /^([0-9]{1,2})(?::([0-9]{2}))?(z| ?am| ?pm)(?=\s|$)/i;
+/** Text after a date that is meant as a clock but does not match `CLOCK_RE`. */
+const CLOCK_LIKE_RES = [
+  /^[0-9]+:/, // 20:00, 5:5pm
+  /^[0-9]+(?::[0-9]*)?(?:z|am|pm)/i, // 1830z, 5pmBoulder
+  /^[0-9]+\s+(?:z|am|pm)(?=\s|$)/i, // 5 z, 123 pm
+];
+const NUM = String.raw`[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)`;
 const COORDS_RE = new RegExp(`^(${NUM})\\s*,\\s*(${NUM})$`);
-const TAG_RE = /(?:^|(?<=\s))#([\p{L}\p{N}_][\p{L}\p{N}_-]*)/gu;
+/** `#` at the start or after whitespace, then a letter/digit/`_`, then letters, marks, digits, `_`, `-`. */
+const TAG_RE = /(?:^|(?<=\s))#([\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*)/gu;
+/** Zone names written with `z` rather than `am`/`pm`. */
+const UTC_ZONES = new Set(["UTC", "ETC/UTC", "ETC/UCT", "ETC/UNIVERSAL", "ETC/ZULU", "UCT", "UNIVERSAL", "ZULU"]);
 
 let defaultGeocoder: NominatimGeocoder | undefined;
 
@@ -40,12 +53,14 @@ function getDefaultGeocoder(): Geocoder {
 
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 
+type Fields = { time?: Time | null; place?: Place | null; comment?: string | null };
+
 export class TimePlace {
   readonly time: Time | null;
   readonly place: Place | null;
   readonly comment: string | null;
 
-  constructor(fields: { time?: Time | null; place?: Place | null; comment?: string | null } = {}) {
+  constructor(fields: Fields = {}) {
     this.time = fields.time ?? null;
     this.place = fields.place ?? null;
     this.comment = fields.comment ?? null;
@@ -58,8 +73,10 @@ export class TimePlace {
     );
   }
 
-  with(changes: { time?: Time | null; place?: Place | null; comment?: string | null }): TimePlace {
-    return new TimePlace({ ...this, ...changes });
+  /** A copy with some fields replaced; `null` clears a field and `undefined` keeps it. */
+  with(changes: Fields): TimePlace {
+    const defined = Object.entries(changes).filter(([, v]) => v !== undefined);
+    return new TimePlace({ ...this, ...Object.fromEntries(defined) });
   }
 
   format(options: { canonical?: boolean } = {}): string {
@@ -91,18 +108,34 @@ interface Scanned {
 }
 
 function scan(text: string): Scanned {
-  const m = LINE_RE.exec(text.replace(/^[\r\n]+|[\r\n]+$/g, ""));
-  if (!m) throw new TimePlaceError(`cannot parse: ${JSON.stringify(text)}`); // unreachable: every group is optional
-  return {
-    year: m[1],
-    month: m[2],
-    day: m[3],
-    hour: m[4],
-    minute: m[5],
-    zone: m[6]?.trim().toLowerCase(),
-    placeText: (m[7] ?? "").trim(),
-    comment: m[8] ?? null,
-  };
+  const line = text.replace(/^\uFEFF/, "").replace(/^[\r\n]+|[\r\n]+$/g, "");
+  if (/[\r\n]/.test(line)) throw new TimePlaceError("a timeplace must be a single line");
+  const hash = line.indexOf("#");
+  const comment = hash < 0 ? null : line.slice(hash);
+  let rest = (hash < 0 ? line : line.slice(0, hash)).trimStart();
+  const s: Scanned = { placeText: "", comment };
+
+  const d = DATE_RE.exec(rest);
+  if (d) {
+    [, s.year, s.month, s.day] = d;
+    rest = rest.slice(d[0].length).trimStart();
+    const c = CLOCK_RE.exec(rest);
+    if (c) {
+      [, s.hour, s.minute] = c;
+      s.zone = c[3]!.trim().toLowerCase();
+      rest = rest.slice(c[0].length);
+    } else if (CLOCK_LIKE_RES.some((re) => re.test(rest))) {
+      throw new TimePlaceError(`invalid clock time: ${JSON.stringify(rest.split(/\s/)[0])}`);
+    }
+  } else if (DATE_LIKE_RE.test(rest)) {
+    throw new TimePlaceError(`invalid date: ${JSON.stringify(rest.split(/\s/)[0])}`);
+  }
+  s.placeText = rest.trim();
+  return s;
+}
+
+function checkYear(year: number): void {
+  if (year < 1 || year > 9999) throw new TimePlaceError(`year out of range 0001-9999: ${year}`);
 }
 
 function build(s: Scanned, place: Place | null, tz: string | undefined, strict: boolean): TimePlace {
@@ -121,6 +154,7 @@ function build(s: Scanned, place: Place | null, tz: string | undefined, strict: 
     const year = Number(s.year);
     const month = Number(s.month);
     const day = Number(s.day);
+    checkYear(year);
     if (!isValidDate(year, month, day)) {
       throw new TimePlaceError(`invalid date: ${s.year}-${s.month}-${s.day}`);
     }
@@ -139,11 +173,9 @@ function build(s: Scanned, place: Place | null, tz: string | undefined, strict: 
         hour = (hour % 12) + (s.zone === "pm" ? 12 : 0);
         const timeZone = place?.timeZone() ?? tz;
         if (timeZone !== undefined) {
-          time = {
-            kind: "datetime",
-            instant: zonedToInstant(year, month, day, hour, minute, timeZone),
-            timeZone,
-          };
+          const instant = zonedToInstant(year, month, day, hour, minute, timeZone);
+          checkYear(instant.getUTCFullYear());
+          time = { kind: "datetime", instant, timeZone };
         }
       }
     }
@@ -158,6 +190,9 @@ function build(s: Scanned, place: Place | null, tz: string | undefined, strict: 
  * unresolved. Local clock times use the place's time zone, else `tz`.
  */
 export async function parse(text: string, options: ParseOptions = {}): Promise<TimePlace> {
+  if (options.tz !== undefined && !isValidTimeZone(options.tz)) {
+    throw new TimePlaceError(`unknown time zone: ${JSON.stringify(options.tz)}`);
+  }
   const s = scan(text);
   let place: Place | null = null;
   if (s.placeText) {
@@ -181,24 +216,37 @@ export function parseStrict(text: string): TimePlace {
   return build(s, place, undefined, true);
 }
 
+/**
+ * Format a timeplace as one line.
+ *
+ * Display form (default): a UTC time is written with `z`; any other time is written as an
+ * `am`/`pm` clock in the place's time zone (or the time's own zone when there is no place),
+ * followed by the place name, or `lat,lon` when the place has no name.
+ *
+ * Canonical form: UTC time and `lat,lon` rounded to 5 decimals.
+ */
 export function formatTimePlace(tp: TimePlace, options: { canonical?: boolean } = {}): string {
   const canonical = options.canonical ?? false;
   const parts: string[] = [];
   const t = tp.time;
   if (t?.kind === "datetime") {
-    const zone = canonical ? "UTC" : t.timeZone;
+    const utc = canonical || UTC_ZONES.has(t.timeZone.toUpperCase());
+    // With a place, write the clock in the place's zone so the line parses back to the same instant.
+    const zone = utc ? "UTC" : (tp.place?.timeZone() ?? t.timeZone);
     const l = localParts(t.instant, zone);
+    checkYear(l.year);
     const minutes = l.minute ? `:${pad2(l.minute)}` : "";
-    const clock =
-      zone === "UTC"
-        ? `${pad2(l.hour)}${minutes}z`
-        : `${((l.hour + 11) % 12) + 1}${minutes}${l.hour >= 12 ? "pm" : "am"}`;
+    const clock = utc
+      ? `${pad2(l.hour)}${minutes}z`
+      : `${((l.hour + 11) % 12) + 1}${minutes}${l.hour >= 12 ? "pm" : "am"}`;
     parts.push(`${String(l.year).padStart(4, "0")}-${pad2(l.month)}-${pad2(l.day)} ${clock}`);
   } else if (t?.kind === "date") {
+    checkYear(t.year);
     parts.push(`${String(t.year).padStart(4, "0")}-${pad2(t.month)}-${pad2(t.day)}`);
   }
   if (tp.place !== null) {
-    parts.push(canonical || tp.place.name === undefined ? tp.place.coords : tp.place.name.replaceAll("#", "_"));
+    const name = tp.place.name?.replace(/[#\r\n]/g, (c) => (c === "#" ? "_" : " ")).trim();
+    parts.push(canonical || !name ? tp.place.coords : name);
   }
   if (tp.comment !== null) parts.push(tp.comment);
   return parts.join(" ");
