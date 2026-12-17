@@ -33,10 +33,7 @@ The format is not specific to weather. It works for any use case that involves a
 2026-04-23 8pm Enid, OK #tornado #ef4
 2022-12-02 05z 40.01499,-105.27055 # Downslope windstorm, 50-80mph
 2024-04-08 1:30pm Dallas, TX #solar-eclipse
-2021-12-10 7pm Monette, AR -- 2021-12-11 12:15am Bremen, KY #quad-state #supercell
 ```
-
-The quad-state example is illustrative, not a reconstruction of the storm's track.
 
 > **Documentation:** [Python guide](python/README.md) · [JavaScript guide](js/README.md) · [Format specification](SPEC.md)
 
@@ -103,13 +100,6 @@ event.format({ canonical: true }); // "2026-04-24 01z 36.39559,-97.87839 #tornad
 ```
 
 Every part is optional; the order is always time, place, comment.
-Ranges add an optional endpoint before the comment: `2026-05-01 10am Enid, OK -- 11am`
-or `2026-05-01 10am Enid, OK -- Norman, OK`. Access the endpoints as
-`end_time` / `end_place` in Python or `endTime` / `endPlace` in JavaScript.
-All time ranges include the start and exclude the end: `2026--2027` covers
-2026, while `2026--2026` is empty. `2026-- Enid, OK` is shorthand for
-the entire calendar year in the place's time zone; `2026-05-01--` covers a day.
-See the [range rules](SPEC.md#ranges).
 
 ## Working with event lists
 
@@ -170,7 +160,7 @@ for (const line of readFileSync("cases.txt", "utf8").split("\n")) {
 ## Using the format in your application
 
 - **Accept lenient input, store canonical output.** Parse what users type, then save `format(canonical=True)` (Python) or `format({ canonical: true })` (JS).
-- **Use strict mode for machine data.** `parse(text, strict=True)` / `parseStrict(text)` accept coordinates and UTC clocks, including compact range endpoints, never geocode, and reject everything else.
+- **Use strict mode for machine data.** `parse(text, strict=True)` / `parseStrict(text)` accept coordinates and UTC clocks, never geocode, and reject everything else.
 - **Handle partial results.** If a name cannot be geocoded, the place is `None`/`null` but the time and comment are still returned. A local clock time with no place needs a fallback zone: `parse(text, tz=ZoneInfo("America/Denver"))` or `parse(text, { tz: "America/Denver" })`.
 - **Respect Nominatim.** The default geocoder sends a User-Agent, caches in memory, and limits to 1 request per second. Set your own User-Agent for your app, or pass any function `name -> Place | None` for offline or test use. Prefer storing resolved coordinates over re-geocoding.
 - **Validate at the edge.** Out-of-range months, hours, or latitudes raise `ValueError` (Python) or `TimePlaceError` (JS).
