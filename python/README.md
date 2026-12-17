@@ -62,6 +62,26 @@ parse("2026-01-12 10am Nowhere")               # geocoding failed: event.place i
 
 `TimePlace.parse(text)` is equivalent to `parse(text)`.
 
+### Explicit time zones
+
+A zone written after the clock overrides the place's zone. Times have millisecond precision
+(`2022-12-02 05:30:15.25z`).
+
+```python
+parse("2026-04-23 8pm[CDT] Enid, OK").time            # fixed offset UTC-5
+parse("2026-04-23 2pm[UTC-5]").time                   # fixed offset UTC-5
+parse("2026-04-23 7:30pm[GMT+5:30] 1,1").time         # fixed offset UTC+5:30
+parse("2026-04-23 8pm[America/Chicago] Enid, OK").time  # tzinfo=ZoneInfo('America/Chicago')
+parse("2026-04-23 20:00[CDT] Enid, OK").time          # 24-hour clocks need a zone
+```
+
+Zones are always in brackets; a word after the clock (`8pm Est Park`) is part of the place.
+
+Abbreviations (`EST`/`EDT`, `CST`/`CDT`, `MST`/`MDT`, `PST`/`PDT`, `AKST`/`AKDT`, `HST`,
+`AST`/`ADT`, `NST`/`NDT`) are fixed offsets, listed in `ZONE_ABBREVIATIONS`. They are accepted
+for any place in the Americas (so SPC-style `8pm[CDT] Boulder, CO` works); elsewhere the place's
+zone must use that offset, so `8pm[AST] Riyadh` (where AST means UTC+3) raises `ValueError`.
+
 ### Daylight saving time
 
 On a daylight saving time change, a local time in the repeated hour resolves to the earlier
@@ -70,7 +90,8 @@ RFC 9557 / Temporal's `"compatible"` rule. This is Python's `fold=0` behavior.
 
 ### Fallback time zone
 
-When the place is missing or unresolved, a local clock time cannot be resolved. Supply `tz`:
+When the line names no zone and the place is missing or unresolved, a local clock time cannot
+be resolved. Supply `tz`:
 
 ```python
 from zoneinfo import ZoneInfo
@@ -84,7 +105,10 @@ event.time  # datetime(2026, 1, 12, 10, 0, tzinfo=ZoneInfo('America/Denver'))
 ```python
 parse("2026-13-01")                # ValueError: month must be in 1..12
 parse("2026-01-01 13pm 1,1")       # ValueError: invalid 12-hour clock hour
-parse("2026-04-23 20:00 Enid, OK") # ValueError: invalid clock time (24-hour local time)
+parse("2026-04-23 20:00 Enid, OK") # ValueError: invalid clock time (24-hour clock needs a zone)
+parse("2026-04-23 8pm[UTC-15]")    # ValueError: UTC offset out of range
+parse("2026-04-23 2pm UTC-5")      # ValueError: invalid time zone (write zones in brackets)
+parse("2026-04-23 8pm[Mars/Base]") # ValueError: unknown time zone
 parse("2026-01-011,1")             # ValueError: invalid date (no space after the date)
 parse("0000-01-01")                # ValueError: year out of range 0001-9999
 parse("100,0")                     # ValueError: latitude out of range
@@ -119,9 +143,11 @@ event.tags  # frozenset({'photogenic', 'supercell', 'a-b'})
 
 ## Formatting
 
-`str(event)` / `event.format()` gives the display form: a local `am`/`pm` time in the place's
-time zone (so it parses back to the same instant) and the place name, or `lat,lon` when the place
-has no name. UTC times are written with `z`.
+`str(event)` / `event.format()` gives the display form, which always parses back to the same
+instant. UTC times are written with `z`. Other times are written `am`/`pm` in their own zone:
+bare (`8pm`) when that reads the same in the place's zone, else with the zone
+(`8pm[America/Chicago]`, or `8pm[UTC-5]` for fixed offsets). The place is its name, or `lat,lon`
+when it has no name. Microseconds are truncated to milliseconds.
 `format(canonical=True)` gives the canonical form: UTC time, `lat,lon` rounded to 5 decimals
 (ties away from zero). Times that fall outside years 0001–9999 in UTC raise `ValueError`.
 
@@ -129,6 +155,9 @@ has no name. UTC times are written with `z`.
 event = parse("2022-12-02 5am Boulder, CO # Downslope")
 str(event)                     # '2022-12-02 5am Boulder, CO # Downslope'
 event.format(canonical=True)   # '2022-12-02 12z 40.01499,-105.27055 # Downslope'
+
+str(parse("2026-04-23 8pm[CDT] Boulder, CO"))  # '2026-04-23 8pm[UTC-5] Boulder, CO'
+str(parse("2026-01-12 10am", tz=ZoneInfo("America/Denver")))  # '2026-01-12 10am[America/Denver]'
 ```
 
 ## Building values directly

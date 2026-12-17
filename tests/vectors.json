@@ -1,5 +1,5 @@
 {
-  "description": "Shared test inputs for every timeplace implementation. 'geocoder' maps place names to [lat, lon] (the Place name is the query; other names do not resolve). 'tz' is the fallback IANA zone. 'strict' uses the strict parser. Expected 'canonical' and 'display' are format() outputs; 'tags' is the sorted tag set; 'error' means parsing must fail.",
+  "description": "Shared test inputs for every timeplace implementation. 'geocoder' maps place names to [lat, lon] (the Place name is the query; other names do not resolve). 'tz' is the fallback zone: an IANA name or a fixed offset such as '-05:00'. 'strict' uses the strict parser. Expected 'canonical' and 'display' are format() outputs; 'tags' is the sorted tag set; 'error' means parsing must fail.",
   "geocoder": {
     "Boulder, CO": [
       40.01499,
@@ -28,6 +28,26 @@
     "Sydney": [
       -33.8688,
       151.2093
+    ],
+    "Riyadh": [
+      24.7136,
+      46.6753
+    ],
+    "Shanghai": [
+      31.23,
+      121.47
+    ],
+    "Phoenix, AZ": [
+      33.45,
+      -112.07
+    ],
+    "Est Park": [
+      40.37,
+      -105.52
+    ],
+    "CDT Enid, OK": [
+      36.3956,
+      -97.8784
     ]
   },
   "cases": [
@@ -142,11 +162,11 @@
       "tags": []
     },
     {
-      "note": "fallback zone used when geocoding fails",
+      "note": "fallback zone used when geocoding fails; display names it",
       "input": "2026-01-12 10am Nowhere # hi",
       "tz": "America/Denver",
       "canonical": "2026-01-12 17z # hi",
-      "display": "2026-01-12 10am # hi",
+      "display": "2026-01-12 10am[America/Denver] # hi",
       "tags": []
     },
     {
@@ -154,7 +174,15 @@
       "input": "2026-01-12 10am",
       "tz": "America/Denver",
       "canonical": "2026-01-12 17z",
-      "display": "2026-01-12 10am",
+      "display": "2026-01-12 10am[America/Denver]",
+      "tags": []
+    },
+    {
+      "note": "a fixed-offset fallback zone",
+      "input": "2026-01-12 10am",
+      "tz": "-05:00",
+      "canonical": "2026-01-12 15z",
+      "display": "2026-01-12 10am[UTC-5]",
       "tags": []
     },
     {
@@ -289,6 +317,282 @@
       "canonical": "2026-01-01 19z 31.69,-106.42",
       "display": "2026-01-01 12pm Ciudad Juárez",
       "tags": []
+    },
+    {
+      "input": "2022-12-02 05:30:15z 1,1",
+      "canonical": "2022-12-02 05:30:15z 1,1",
+      "display": "2022-12-02 05:30:15z 1,1",
+      "tags": []
+    },
+    {
+      "note": "trailing fraction zeros are dropped",
+      "input": "2022-12-02 05:30:15.250z 1,1",
+      "canonical": "2022-12-02 05:30:15.25z 1,1",
+      "display": "2022-12-02 05:30:15.25z 1,1",
+      "tags": []
+    },
+    {
+      "note": "minutes and seconds are kept when a later part is nonzero",
+      "input": "2022-12-02 05:00:00.5z 1,1",
+      "canonical": "2022-12-02 05:00:00.5z 1,1",
+      "display": "2022-12-02 05:00:00.5z 1,1",
+      "tags": []
+    },
+    {
+      "note": "zero parts are dropped",
+      "input": "2022-12-02 05:00:00.000z 1,1",
+      "canonical": "2022-12-02 05z 1,1",
+      "display": "2022-12-02 05z 1,1",
+      "tags": []
+    },
+    {
+      "input": "2026-04-23 8:00:30pm Enid, OK",
+      "canonical": "2026-04-24 01:00:30z 36.3956,-97.8784",
+      "display": "2026-04-23 8:00:30pm Enid, OK",
+      "tags": []
+    },
+    {
+      "note": "leap seconds are not supported",
+      "input": "2026-04-23 5:30:60z",
+      "error": true
+    },
+    {
+      "note": "seconds need two digits",
+      "input": "2026-04-23 5:30:5z",
+      "error": true
+    },
+    {
+      "note": "at most three fraction digits",
+      "input": "2026-04-23 5:30:05.1234z",
+      "error": true
+    },
+    {
+      "note": "a fraction needs seconds",
+      "input": "2026-04-23 5:30.5z",
+      "error": true
+    },
+    {
+      "note": "same wall clock as the place's zone: written bare",
+      "input": "2026-04-23 8pm[CDT] Enid, OK",
+      "canonical": "2026-04-24 01z 36.3956,-97.8784",
+      "display": "2026-04-23 8pm Enid, OK",
+      "tags": []
+    },
+    {
+      "note": "optional space before the bracket",
+      "input": "2026-04-23 8pm [CDT] Enid, OK",
+      "canonical": "2026-04-24 01z 36.3956,-97.8784",
+      "display": "2026-04-23 8pm Enid, OK",
+      "tags": []
+    },
+    {
+      "note": "abbreviations are fixed offsets, even out of season",
+      "input": "2026-07-23 8pm[CST] Enid, OK",
+      "canonical": "2026-07-24 02z 36.3956,-97.8784",
+      "display": "2026-07-23 8pm[UTC-6] Enid, OK",
+      "tags": []
+    },
+    {
+      "note": "SPC-style Central time for a Mountain place; names in brackets are case-insensitive",
+      "input": "2026-04-23 8pm[cdt] Boulder, CO",
+      "canonical": "2026-04-24 01z 40.01499,-105.27055",
+      "display": "2026-04-23 8pm[UTC-5] Boulder, CO",
+      "tags": []
+    },
+    {
+      "note": "24-hour clock with an explicit zone",
+      "input": "2026-04-23 20:00[CDT] Enid, OK",
+      "canonical": "2026-04-24 01z 36.3956,-97.8784",
+      "display": "2026-04-23 8pm Enid, OK",
+      "tags": []
+    },
+    {
+      "note": "Newfoundland",
+      "input": "2026-04-23 7:30pm[NDT] 47.56,-52.71",
+      "canonical": "2026-04-23 22z 47.56,-52.71",
+      "display": "2026-04-23 7:30pm 47.56,-52.71",
+      "tags": []
+    },
+    {
+      "note": "any abbreviation is accepted in North America",
+      "input": "2026-04-23 8pm[MDT] Phoenix, AZ",
+      "canonical": "2026-04-24 02z 33.45,-112.07",
+      "display": "2026-04-23 8pm[UTC-6] Phoenix, AZ",
+      "tags": []
+    },
+    {
+      "input": "2026-04-23 2pm[UTC-5]",
+      "canonical": "2026-04-23 19z",
+      "display": "2026-04-23 2pm[UTC-5]",
+      "tags": []
+    },
+    {
+      "input": "2026-04-23 2pm[UTC-05:00]",
+      "canonical": "2026-04-23 19z",
+      "display": "2026-04-23 2pm[UTC-5]",
+      "tags": []
+    },
+    {
+      "input": "2026-04-23 2pm[GMT+5:30] 1,1",
+      "canonical": "2026-04-23 08:30z 1,1",
+      "display": "2026-04-23 2pm[UTC+5:30] 1,1",
+      "tags": []
+    },
+    {
+      "note": "[UTC] is z",
+      "input": "2026-04-23 2pm[UTC]",
+      "canonical": "2026-04-23 14z",
+      "display": "2026-04-23 14z",
+      "tags": []
+    },
+    {
+      "input": "2026-04-23 2pm[utc+0]",
+      "canonical": "2026-04-23 14z",
+      "display": "2026-04-23 14z",
+      "tags": []
+    },
+    {
+      "input": "2026-04-23 14:00[UTC] Boulder, CO",
+      "canonical": "2026-04-23 14z 40.01499,-105.27055",
+      "display": "2026-04-23 14z Boulder, CO",
+      "tags": []
+    },
+    {
+      "note": "offsets are never checked against the place",
+      "input": "2026-04-23 8pm[UTC-4] Riyadh",
+      "canonical": "2026-04-24 00z 24.7136,46.6753",
+      "display": "2026-04-23 8pm[UTC-4] Riyadh",
+      "tags": []
+    },
+    {
+      "note": "IANA zone in brackets",
+      "input": "2026-04-23 8pm[America/Chicago] Boulder, CO",
+      "canonical": "2026-04-24 01z 40.01499,-105.27055",
+      "display": "2026-04-23 8pm[America/Chicago] Boulder, CO",
+      "tags": []
+    },
+    {
+      "note": "IANA names are case-insensitive",
+      "input": "2026-04-23 8pm [america/chicago] Enid, OK",
+      "canonical": "2026-04-24 01z 36.3956,-97.8784",
+      "display": "2026-04-23 8pm Enid, OK",
+      "tags": []
+    },
+    {
+      "input": "2026-04-23 20:00:30.25[America/Chicago]",
+      "canonical": "2026-04-24 01:00:30.25z",
+      "display": "2026-04-23 8:00:30.25pm[America/Chicago]",
+      "tags": []
+    },
+    {
+      "input": "2026-04-23 8pm[Etc/UTC] 1,1",
+      "canonical": "2026-04-23 20z 1,1",
+      "display": "2026-04-23 20z 1,1",
+      "tags": []
+    },
+    {
+      "note": "the later 1:30am cannot be written bare",
+      "input": "2026-11-01 1:30am[UTC-7] Boulder, CO",
+      "canonical": "2026-11-01 08:30z 40.01499,-105.27055",
+      "display": "2026-11-01 1:30am[UTC-7] Boulder, CO",
+      "tags": []
+    },
+    {
+      "input": "2026-11-01 1:30am[MST] Boulder, CO",
+      "canonical": "2026-11-01 08:30z 40.01499,-105.27055",
+      "display": "2026-11-01 1:30am[UTC-7] Boulder, CO",
+      "tags": []
+    },
+    {
+      "note": "a bare word after the clock is part of the place",
+      "input": "2026-04-23 8pm Est Park",
+      "canonical": "2026-04-24 02z 40.37,-105.52",
+      "display": "2026-04-23 8pm Est Park",
+      "tags": []
+    },
+    {
+      "note": "a bare abbreviation is part of the place; here the geocoder resolves 'CDT Enid, OK'",
+      "input": "2026-04-23 8pm CDT Enid, OK",
+      "canonical": "2026-04-24 01z 36.3956,-97.8784",
+      "display": "2026-04-23 8pm CDT Enid, OK",
+      "tags": []
+    },
+    {
+      "note": "a bare abbreviation before an unresolvable place: an error that suggests [CDT]",
+      "input": "2026-04-23 8pm CDT Nowhere",
+      "error": true
+    },
+    {
+      "note": "AST means Arabia Standard Time there; UTC-4 is never used in Asia/Riyadh",
+      "input": "2026-04-23 8pm[AST] Riyadh",
+      "error": true
+    },
+    {
+      "note": "CST means China Standard Time there",
+      "input": "2026-04-23 8pm[CST] Shanghai",
+      "error": true
+    },
+    {
+      "note": "zones go in brackets",
+      "input": "2026-04-23 2pm UTC-5",
+      "error": true
+    },
+    {
+      "note": "zones go in brackets",
+      "input": "2026-04-23 2pm UTC Boulder, CO",
+      "error": true
+    },
+    {
+      "note": "a 24-hour clock needs a bracketed zone",
+      "input": "2026-04-23 20:00 CDT Enid, OK",
+      "error": true
+    },
+    {
+      "note": "a 24-hour clock needs minutes",
+      "input": "2026-04-23 20[CDT] Enid, OK",
+      "error": true
+    },
+    {
+      "input": "2026-04-23 24:00[CDT]",
+      "error": true
+    },
+    {
+      "input": "2026-04-23 13pm[CDT]",
+      "error": true
+    },
+    {
+      "note": "offsets are at most 14 hours",
+      "input": "2026-04-23 8pm[UTC-15]",
+      "error": true
+    },
+    {
+      "note": "malformed offset",
+      "input": "2026-04-23 8pm[UTC-5:7] Boulder, CO",
+      "error": true
+    },
+    {
+      "note": "z cannot be combined with another zone",
+      "input": "2026-04-23 05z[CDT]",
+      "error": true
+    },
+    {
+      "input": "2026-04-23 05z[America/Chicago]",
+      "error": true
+    },
+    {
+      "note": "unknown IANA zone",
+      "input": "2026-04-23 8pm[Not/AZone]",
+      "error": true
+    },
+    {
+      "note": "offsets are written [UTC+5]",
+      "input": "2026-04-23 8pm[+05:00]",
+      "error": true
+    },
+    {
+      "note": "no spaces inside brackets",
+      "input": "2026-04-23 8pm[America/New York]",
+      "error": true
     },
     {
       "input": "0001-01-01 05z 1,1",
@@ -486,6 +790,23 @@
       "canonical": "40.01499,-105.27055",
       "display": "40.01499,-105.27055",
       "tags": []
+    },
+    {
+      "input": "2022-12-02 05:30:15.25z 1,1",
+      "strict": true,
+      "canonical": "2022-12-02 05:30:15.25z 1,1",
+      "display": "2022-12-02 05:30:15.25z 1,1",
+      "tags": []
+    },
+    {
+      "input": "2022-12-02 14:00[UTC] 1,1",
+      "strict": true,
+      "error": true
+    },
+    {
+      "input": "2022-12-02 2pm[CDT] 1,1",
+      "strict": true,
+      "error": true
     },
     {
       "input": "Boulder, CO",

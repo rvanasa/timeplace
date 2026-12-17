@@ -45,7 +45,21 @@ event.place;    // Place { lat: 40.01..., lon: -105.27..., name: "Boulder, CO" }
 event.comment;  // "# Marshall Fire downslope wind, 100mph"
 ```
 
-Local clock times (`am`/`pm`) use the time zone of the place; `z` times are UTC (`timeZone: "UTC"`). A date without a resolvable clock time is `{ kind: "date", year, month, day }`. Missing parts are `null`.
+Local clock times (`am`/`pm`) use the time zone of the place; `z` times are UTC (`timeZone: "UTC"`). A date without a resolvable clock time is `{ kind: "date", year, month, day }`. Missing parts are `null`. Times have millisecond precision: `2022-12-02 05:30:15.25z`.
+
+A zone written after the clock overrides the place's zone:
+
+```ts
+(await parse("2026-04-23 8pm[CDT] Enid, OK")).time;            // timeZone: "-05:00" (fixed offset)
+(await parse("2026-04-23 2pm[UTC-5]")).time;                   // timeZone: "-05:00"
+(await parse("2026-04-23 7:30pm[GMT+5:30] 1,1")).time;         // timeZone: "+05:30"
+(await parse("2026-04-23 8pm[America/Chicago] Enid, OK")).time; // timeZone: "America/Chicago"
+(await parse("2026-04-23 20:00[CDT] Enid, OK")).time;          // 24-hour clocks need a zone
+```
+
+Zones are always in brackets; a word after the clock (`8pm Est Park`) is part of the place.
+
+Abbreviations (`EST`/`EDT`, `CST`/`CDT`, `MST`/`MDT`, `PST`/`PDT`, `AKST`/`AKDT`, `HST`, `AST`/`ADT`, `NST`/`NDT`) are fixed offsets, listed in `ZONE_ABBREVIATIONS`. They are accepted for any place in the Americas (so SPC-style `8pm[CDT] Boulder, CO` works); elsewhere the place's zone must use that offset, so `8pm[AST] Riyadh` (where AST means UTC+3) throws. `ZonedTime.timeZone` is `"UTC"`, an IANA name, or a fixed offset such as `"-05:00"`.
 
 On a daylight saving time change, a local time in the repeated hour resolves to the earlier instant, and one in the skipped hour moves forward (`2:30am` becomes `3:30am`), as in RFC 9557 / Temporal's `"compatible"` rule.
 
@@ -55,9 +69,10 @@ If geocoding fails, `event.place` is `null` and the time and comment are still r
 
 ```ts
 await parse("2026-01-12 10am", { tz: "America/Denver" });
+await parse("2026-01-12 10am", { tz: "-05:00" });
 ```
 
-The fallback zone is used only when there is no resolved place; the place's own zone always wins.
+The fallback zone is used only when the line names no zone and there is no resolved place.
 
 ### Errors
 
@@ -66,7 +81,11 @@ Invalid values throw `TimePlaceError`:
 ```ts
 await parse("2026-13-01");                // invalid date
 await parse("2026-01-01 13pm 1,1");       // invalid 12-hour clock hour
-await parse("2026-04-23 20:00 Enid, OK"); // invalid clock time: 24-hour local time is not supported
+await parse("2026-04-23 20:00 Enid, OK"); // invalid clock time: a 24-hour clock needs z or a time zone
+await parse("2026-04-23 8pm[UTC-15]");    // UTC offset out of range
+await parse("2026-04-23 2pm UTC-5");      // invalid time zone: write zones in brackets
+await parse("2026-04-23 8pm[AST] Riyadh"); // AST (UTC-4) is not used in Asia/Riyadh
+await parse("2026-04-23 8pm[Mars/Base]"); // unknown time zone
 await parse("2026-01-011,1");             // invalid date: no space after the date
 await parse("0000-01-01");                // year out of range 0001-9999
 await parse("100,0");                     // latitude out of range
@@ -89,7 +108,17 @@ parseStrict("2022-12-02 05z 40.01499,-105.27055 # hi");
 
 ## Formatting
 
-`event.toString()` / `event.format()` gives the display form: a local `am`/`pm` time in the place's time zone (so it parses back to the same instant) and the place name, or `lat,lon` when the place has no name. Times in UTC (`"UTC"`, `"Etc/UTC"`, …) are written with `z`.
+`event.toString()` / `event.format()` gives the display form, which always parses back to the same instant:
+
+- UTC times (`"UTC"`, `"Etc/UTC"`, …) are written with `z`.
+- Other times are written `am`/`pm` in their own zone: bare (`8pm`) when that reads the same in the place's zone, else with the zone (`8pm[America/Chicago]`, or `8pm[UTC-5]` for fixed offsets).
+- The place is its name, or `lat,lon` when it has no name.
+
+```ts
+String(await parse("2026-04-23 8pm[CDT] Enid, OK"));    // "2026-04-23 8pm Enid, OK"
+String(await parse("2026-04-23 8pm[CDT] Boulder, CO")); // "2026-04-23 8pm[UTC-5] Boulder, CO"
+String(await parse("2026-01-12 10am", { tz: "America/Denver" })); // "2026-01-12 10am[America/Denver]"
+```
 
 `event.format({ canonical: true })` gives UTC time and `lat,lon` rounded to 5 decimals (ties away from zero).
 

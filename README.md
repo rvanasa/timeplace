@@ -9,7 +9,7 @@
   <a href="https://pypi.org/project/timeplace/"><img alt="PyPI" src="https://img.shields.io/pypi/v/timeplace?logo=pypi&logoColor=white&label=PyPI"></a>
   <a href="https://www.npmjs.com/package/timeplace"><img alt="npm" src="https://img.shields.io/npm/v/timeplace?logo=npm&label=npm"></a>
   <a href="https://github.com/rvanasa/timeplace/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
-  <a href="SPEC.md"><img alt="Spec v0.2 (draft)" src="https://img.shields.io/badge/spec-v0.2%20draft-orange"></a>
+  <a href="SPEC.md"><img alt="Spec v0.3 (draft)" src="https://img.shields.io/badge/spec-v0.3%20draft-orange"></a>
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ Severe weather research often starts with a list of events: "Enid, OK tornado", 
 
 `timeplace` is a standard text format to solve this problem.
 
-- **Time zone.** `5:30pm` is interpreted in the local zone of the place (DST included). Use `z` for UTC when exactness matters.
+- **Time zone.** `5:30pm` is interpreted in the local zone of the place (DST included). Name a zone in brackets when you want to (`5:30pm[CDT]`, `5:30pm[UTC-5]`, `5:30pm[America/Chicago]`), or use `z` for UTC.
 - **Place.** A name (`Arnett, OK`) or a `lat,lon` pair. Names are geocoded; coordinates need no lookup.
 - **Context.** The comment and `#tags` stay on the same line as the time and place, so they cannot be separated.
 - **Typing.** It is easy to write on a phone in the field and to read in a chat. No schema, no CSV quoting.
@@ -171,13 +171,14 @@ for (const line of readFileSync("cases.txt", "utf8").split("\n")) {
 
 | Part | Forms | Notes |
 | --- | --- | --- |
-| Time | `2025-05-18`, `2025-05-18 5:30pm`, `2025-05-18 5:30 PM`, `2022-12-02 05z`, `2022-12-02 18:30z` | `am`/`pm` is local to the place; `z` is UTC, 24-hour. Date alone is allowed. Years 0001–9999. |
+| Time | `2025-05-18`, `2025-05-18 5:30pm`, `2025-05-18 5:30 PM`, `2022-12-02 05z`, `2022-12-02 18:30:15.25z` | `am`/`pm` is local to the place; `z` is UTC, 24-hour. Seconds and milliseconds are optional. Date alone is allowed. Years 0001–9999. |
+| Zone | `8pm[CDT]`, `2pm[UTC-5]`, `7:30pm[GMT+5:30]`, `8pm[America/Chicago]`, `20:00[CDT]` | Optional, in brackets after the clock; overrides the place's zone. Abbreviations are North American fixed offsets and must fit the place. A 24-hour clock needs a zone. |
 | Place | `Arnett, OK`, `40.01499,-105.27055` | Names are geocoded (Nominatim); coordinates are WGS84 decimal degrees. Names cannot contain `#`. |
 | Comment | `# any text`, `#tornado #ef4` | Starts at the first `#`. `#word` tokens (preceded by start or whitespace) are tags, lowercased; `# text` and URL fragments are not. Tags may use any script (`#हिन्दी`). |
 
-Not supported: UTC offsets such as `-07:00`, 24-hour local time without a suffix, elevation, and place uncertainty.
+Not supported: ISO offsets such as `-07:00` (write `[UTC-7]`), 24-hour local time without a zone, precision below a millisecond, elevation, and place uncertainty.
 
-> **Full specification:** the grammar, strict subset, and canonical form are in [SPEC.md](SPEC.md) (version 0.2, draft).
+> **Full specification:** the grammar, strict subset, and canonical form are in [SPEC.md](SPEC.md) (version 0.3, draft).
 
 ## Specification and implementations
 

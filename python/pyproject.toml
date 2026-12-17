@@ -1,6 +1,6 @@
 [project]
 name = "timeplace"
-version = "0.2.0"
+version = "0.3.0"
 description = "Parse and format timeplace lines: a moment, a place, and a comment."
 readme = "README.md"
 license = "MIT"

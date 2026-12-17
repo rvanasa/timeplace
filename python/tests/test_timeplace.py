@@ -141,12 +141,36 @@ def test_malformed_clock_is_error_not_place() -> None:
 BOULDER = Place(40.01499, -105.27055, "Boulder, CO")
 
 
-def test_display_uses_place_zone() -> None:
+def test_display_writes_zone_that_differs_from_place() -> None:
     new_york = dt.datetime(2026, 1, 1, 0, tzinfo=ZoneInfo("America/New_York"))
     tp = TimePlace(new_york, BOULDER)
-    assert tp.format() == "2025-12-31 10pm Boulder, CO"
+    assert tp.format() == "2026-01-01 12am[America/New_York] Boulder, CO"
     assert p(tp.format()).time == new_york
-    assert TimePlace(new_york).format() == "2026-01-01 12am"  # no place: the time's own zone
+    assert TimePlace(new_york).format() == "2026-01-01 12am[America/New_York]"  # no place
+    fixed = dt.datetime(2026, 1, 1, 10, 30, tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30)))
+    assert TimePlace(fixed).format() == "2026-01-01 10:30am[UTC+5:30]"
+
+
+def test_abbreviations_accepted_over_north_american_waters() -> None:
+    # Boundary datasets disagree on Gulf waters (America/Chicago or Etc/GMT+6); both are accepted.
+    assert p("2026-04-23 8pm[CDT] 27,-90").format(canonical=True) == "2026-04-24 01z 27,-90"
+
+
+def test_abbreviation_contradicting_place_names_its_offsets() -> None:
+    with pytest.raises(ValueError, match=r"AST \(UTC-4\) is not used in Asia/Riyadh \(UTC\+3\)"):
+        p("2026-04-23 8pm[AST] 24.7136,46.6753")
+
+
+def test_microseconds_truncate_to_milliseconds() -> None:
+    t = dt.datetime(2026, 1, 1, 5, 0, 0, 123999, tzinfo=dt.UTC)
+    assert TimePlace(t, Place(1, 1)).format() == "2026-01-01 05:00:00.123z 1,1"
+    local = dt.datetime(2026, 1, 1, 5, 0, 0, 123999, tzinfo=DENVER)
+    assert TimePlace(local, BOULDER).format() == "2026-01-01 5:00:00.123am Boulder, CO"
+
+
+def test_parsed_times_have_millisecond_precision() -> None:
+    tp = p("2022-12-02 05:30:15.25z 1,1")
+    assert tp.time == dt.datetime(2022, 12, 2, 5, 30, 15, 250000, tzinfo=dt.UTC)
 
 
 def test_display_normalizes_nonexistent_wall_time() -> None:

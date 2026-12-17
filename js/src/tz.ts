@@ -1,13 +1,17 @@
-export interface LocalParts {
+/** A wall-clock date and time with millisecond precision. */
+export interface WallTime {
   year: number;
   month: number;
   day: number;
   hour: number;
   minute: number;
+  second: number;
+  millisecond: number;
 }
 
 const DAY_MS = 86_400_000;
 const formatters = new Map<string, Intl.DateTimeFormat>();
+const OFFSET_RE = /^([+-])([0-9]{2}):([0-9]{2})$/;
 
 function formatter(timeZone: string): Intl.DateTimeFormat {
   let f = formatters.get(timeZone);
@@ -28,8 +32,25 @@ function formatter(timeZone: string): Intl.DateTimeFormat {
   return f;
 }
 
-/** True if `timeZone` is an IANA zone name this runtime knows. */
+/** Milliseconds east of UTC for a fixed-offset zone such as `"-05:00"`, else `null`. */
+export function parseOffsetZone(timeZone: string): number | null {
+  const m = OFFSET_RE.exec(timeZone);
+  if (!m) return null;
+  return (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) * 60_000;
+}
+
+/** The fixed-offset zone name for `offsetMs` (`"-05:00"`), or `"UTC"` for zero. */
+export function offsetZone(offsetMs: number): string {
+  if (offsetMs === 0) return "UTC";
+  const minutes = Math.abs(offsetMs) / 60_000;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${offsetMs < 0 ? "-" : "+"}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/** True if `timeZone` is a fixed offset (`"-05:00"`) or an IANA zone name this runtime knows. */
 export function isValidTimeZone(timeZone: string): boolean {
+  if (parseOffsetZone(timeZone) !== null) return true;
+  if (/^[+-]/.test(timeZone)) return false; // other offset spellings are not zone names
   try {
     formatter(timeZone);
     return true;
@@ -38,13 +59,29 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
+/** The runtime's spelling of an IANA zone name (fixes case, e.g. `america/chicago`). */
+export function canonicalTimeZone(timeZone: string): string {
+  return formatter(timeZone).resolvedOptions().timeZone;
+}
+
 /** Milliseconds since the epoch for a UTC wall time (avoids Date.UTC's 0-99 year quirk). */
-export function utcMs(year: number, month: number, day: number, hour = 0, minute = 0): number {
+export function utcMs(
+  year: number,
+  month: number,
+  day: number,
+  hour = 0,
+  minute = 0,
+  second = 0,
+  millisecond = 0,
+): number {
   const d = new Date(0);
   d.setUTCFullYear(year, month - 1, day);
-  d.setUTCHours(hour, minute, 0, 0);
+  d.setUTCHours(hour, minute, second, millisecond);
   return d.getTime();
 }
+
+const wallMs = (w: WallTime): number =>
+  utcMs(w.year, w.month, w.day, w.hour, w.minute, w.second, w.millisecond);
 
 export function isValidDate(year: number, month: number, day: number): boolean {
   const d = new Date(utcMs(year, month, day));
@@ -52,7 +89,20 @@ export function isValidDate(year: number, month: number, day: number): boolean {
 }
 
 /** Wall-clock parts of `instant` in `timeZone`, with astronomical years (1 BC is year 0). */
-export function localParts(instant: Date, timeZone: string): LocalParts & { second: number } {
+export function localParts(instant: Date, timeZone: string): WallTime {
+  const fixed = parseOffsetZone(timeZone);
+  if (fixed !== null) {
+    const d = new Date(instant.getTime() + fixed);
+    return {
+      year: d.getUTCFullYear(),
+      month: d.getUTCMonth() + 1,
+      day: d.getUTCDate(),
+      hour: d.getUTCHours(),
+      minute: d.getUTCMinutes(),
+      second: d.getUTCSeconds(),
+      millisecond: d.getUTCMilliseconds(),
+    };
+  }
   const v: Record<string, number> = {};
   let bc = false;
   for (const p of formatter(timeZone).formatToParts(instant)) {
@@ -66,14 +116,15 @@ export function localParts(instant: Date, timeZone: string): LocalParts & { seco
     hour: v.hour!,
     minute: v.minute!,
     second: v.second!,
+    millisecond: instant.getUTCMilliseconds(), // zone offsets are whole seconds
   };
 }
 
-/** UTC offset of `timeZone` at the instant `ms`, in milliseconds. */
-function offsetMs(ms: number, timeZone: string): number {
-  const p = localParts(new Date(ms), timeZone);
-  const local = utcMs(p.year, p.month, p.day, p.hour, p.minute) + p.second * 1000;
-  return local - Math.floor(ms / 1000) * 1000;
+/** UTC offset of `timeZone` at the instant `ms`, in milliseconds east of UTC. */
+export function offsetMs(ms: number, timeZone: string): number {
+  const fixed = parseOffsetZone(timeZone);
+  if (fixed !== null) return fixed;
+  return wallMs(localParts(new Date(ms), timeZone)) - ms;
 }
 
 /**
@@ -81,22 +132,15 @@ function offsetMs(ms: number, timeZone: string): number {
  * a repeated wall time resolves to the earlier instant, and a skipped wall time moves forward
  * by the length of the gap (2:30am on a spring-forward night becomes 3:30am).
  */
-export function zonedToInstant(
-  year: number,
-  month: number,
-  day: number,
-  hour: number,
-  minute: number,
-  timeZone: string,
-): Date {
-  const wall = utcMs(year, month, day, hour, minute);
-  const before = offsetMs(wall - DAY_MS, timeZone);
-  const after = offsetMs(wall + DAY_MS, timeZone);
+export function zonedToInstant(wall: WallTime, timeZone: string): Date {
+  const w = wallMs(wall);
+  const before = offsetMs(w - DAY_MS, timeZone);
+  const after = offsetMs(w + DAY_MS, timeZone);
   // Each offset in force around the wall time gives a candidate; keep those that read back as it.
   const matches = [...new Set([before, after])]
-    .filter((offset) => offsetMs(wall - offset, timeZone) === offset)
-    .map((offset) => wall - offset)
+    .filter((offset) => offsetMs(w - offset, timeZone) === offset)
+    .map((offset) => w - offset)
     .sort((a, b) => a - b);
   // In a gap no offset reproduces the wall time; the offset in force before the gap moves it forward.
-  return new Date(matches[0] ?? wall - before);
+  return new Date(matches[0] ?? w - before);
 }

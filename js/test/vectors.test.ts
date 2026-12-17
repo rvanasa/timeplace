@@ -38,6 +38,11 @@ describe("shared vectors (tests/vectors.json)", () => {
       expect(tp.format({ canonical: true })).toBe(c.canonical);
       expect(tp.format()).toBe(c.display);
       expect([...tp.tags].sort()).toEqual(c.tags);
+      if (!c.strict && tp.time?.kind === "datetime") {
+        // The display form names whatever zone it needs, so it reads back to the same instant.
+        const again = await parse(tp.format(), { geocoder });
+        expect(again.format({ canonical: true })).toBe(c.canonical);
+      }
     },
   );
 });

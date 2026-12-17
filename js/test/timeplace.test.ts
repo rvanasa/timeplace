@@ -147,15 +147,36 @@ describe("format", () => {
   const boulder = known["Boulder, CO"]!;
   const instant = new Date("2026-01-01T05:00:00Z");
 
-  test("display uses the place's zone so the line parses back to the same instant", async () => {
+  test("display writes a zone that differs from the place's so the line parses back", async () => {
     const tp = new TimePlace({ time: { kind: "datetime", instant, timeZone: "America/New_York" }, place: boulder });
-    expect(tp.format()).toBe("2025-12-31 10pm Boulder, CO");
+    expect(tp.format()).toBe("2026-01-01 12am[America/New_York] Boulder, CO");
     expect(at(await p(tp.format()))[0]).toBe(instant.toISOString());
   });
 
-  test("display without a place uses the time's own zone", () => {
+  test("display without a place writes the time's zone", () => {
     const tp = new TimePlace({ time: { kind: "datetime", instant, timeZone: "America/New_York" } });
-    expect(tp.format()).toBe("2026-01-01 12am");
+    expect(tp.format()).toBe("2026-01-01 12am[America/New_York]");
+    const fixed = new TimePlace({ time: { kind: "datetime", instant, timeZone: "+05:30" } });
+    expect(fixed.format()).toBe("2026-01-01 10:30am[UTC+5:30]");
+  });
+
+  test("abbreviations are accepted over North American waters", async () => {
+    // Boundary datasets disagree on Gulf waters (America/Chicago or Etc/GMT+6); both are accepted.
+    expect((await p("2026-04-23 8pm[CDT] 27,-90")).format({ canonical: true })).toBe("2026-04-24 01z 27,-90");
+  });
+
+  test("an abbreviation that contradicts the place names its offsets", async () => {
+    const riyadh = new Place(24.7136, 46.6753);
+    await expect(parse("2026-04-23 8pm[AST] 24.7136,46.6753", { geocoder: () => riyadh })).rejects.toThrow(
+      "AST (UTC-4) is not used in Asia/Riyadh (UTC+3); write the offset, e.g. [UTC-4]",
+    );
+  });
+
+  test("milliseconds are kept", () => {
+    const ms = new Date("2026-01-01T05:00:00.120Z");
+    expect(new TimePlace({ time: { kind: "datetime", instant: ms, timeZone: "UTC" } }).format()).toBe(
+      "2026-01-01 05:00:00.12z",
+    );
   });
 
   test("UTC zone aliases display as z", () => {

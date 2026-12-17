@@ -1,7 +1,7 @@
 {
   "name": "timeplace",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "scripts": {
     "dev": "cd web && npm install && npm run dev",
     "test": "npm --prefix js test && npm --prefix web test",

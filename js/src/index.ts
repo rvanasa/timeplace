@@ -1,5 +1,6 @@
 export {
   TimePlace,
+  ZONE_ABBREVIATIONS,
   formatTimePlace,
   parse,
   parseStrict,
